@@ -1,9 +1,9 @@
 // Builds the public demo site into demo/_site/ (Netlify publishes it; see netlify.toml):
-//   /                 one page: what Roster Mapper does, the sample rosters, then docs/*.md inlined
-//   /app/             the UI (dist/ui/, so run `pnpm build` first), offering the samples
+//   /                 one page, written in demo/site/home.md, with the before/after story
+//   /playground/      the UI (dist/ui/, so run `pnpm build` first), offering the samples
 //   /rosters/         the sample rosters (demo/rosters/)
 // The UI asks its host for `session` and `file`, with the page's query string: _redirects answers
-// app/session?sample=<file> and app/file?sample=<file> with that sample. Lookups go to the function
+// playground/session?sample=<file> and playground/file?sample=<file> with that sample. Lookups go to the function
 // in demo/netlify/functions/. `pnpm demo:serve` serves the result locally the same way.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Marked, type Tokens } from 'marked';
@@ -19,22 +19,25 @@ const samples = JSON.parse(readFileSync(new URL('demo/rosters/manifest.json', ro
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-cpSync(new URL('dist/ui/', root), new URL('app/', out), { recursive: true });
+cpSync(new URL('dist/ui/', root), new URL('playground/', out), { recursive: true });
 mkdirSync(new URL('rosters/', out));
 for (const s of samples) cpSync(new URL(`demo/rosters/${s.file}`, root), new URL(`rosters/${s.file}`, out));
 cpSync(new URL('demo/site/style.css', root), new URL('style.css', out));
 
 // ─── The UI's host routes ───────────────────────────────────
 const offer = samples.map(({ file, title, shows }) => ({ file, title, note: shows.join('; ') }));
-mkdirSync(new URL('app/sessions/', out));
-writeFileSync(new URL('app/sessions/index.json', out), JSON.stringify({ home: '../', samples: offer }));
-for (const s of samples) writeFileSync(new URL(`app/sessions/${s.file}.json`, out), JSON.stringify({ name: s.file, home: '../', samples: offer }));
+mkdirSync(new URL('playground/sessions/', out));
+writeFileSync(new URL('playground/sessions/index.json', out), JSON.stringify({ home: '../', samples: offer }));
+for (const s of samples) writeFileSync(new URL(`playground/sessions/${s.file}.json`, out), JSON.stringify({ name: s.file, home: '../', samples: offer }));
 writeFileSync(new URL('_redirects', out), [
-	'/app/session  sample=:sample  /app/sessions/:sample.json  200!',
-	'/app/session                  /app/sessions/index.json    200!',
-	'/app/file     sample=:sample  /rosters/:sample            200!',
+	'/playground/session  sample=:sample  /playground/sessions/:sample.json  200!',
+	'/playground/session                  /playground/sessions/index.json    200!',
+	'/playground/file     sample=:sample  /rosters/:sample            200!',
+	// The app was at /app/ before /playground/.
+	'/app/*             /playground/:splat  301',
+	'/app               /playground/        301',
 	// The docs were pages of their own before the site became one page.
-	'/docs/usage.html   /#usage             301',
+	'/docs/usage.html   /#cli               301',
 	'/docs/steps.html   /#processing-steps  301',
 	'/docs/fields.html  /#schema            301',
 	'/docs/*            /                   301',
@@ -45,89 +48,89 @@ writeFileSync(new URL('_redirects', out), [
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const slug = (text: string) => text.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
 
-// The docs, inlined after the home sections: each doc's # heading becomes a ## section, and links
-// between docs become links within the page.
+// The page: demo/site/home.md. Its text before the first # heading is the hero (the first paragraph
+// the lede, a link to playground/ the button); each # heading is a section in the sidebar, with its
+// ## headings under it. Headings drop a level (the page's h1 is the hero's). A line starting
+// "`<--- gif 1" is where the story goes; other "`<---" lines are placeholders for media still to make.
 type Section = { id: string; title: string; heads: { id: string; text: string }[]; body: string };
 
-const DOCS = [
-	{ md: 'usage.md', title: 'Usage' },
-	{ md: 'steps.md', title: 'Processing steps' },
-	{ md: 'data_sources.md', title: 'Data sources' },
-	{ md: 'canonical_fields.md', title: 'Schema' },
-];
-const sectionId = new Map(DOCS.map((d) => [d.md, slug(d.title)]));
-const ids = new Set(['story', 'how-it-works']);
+const ids = new Set(['top', 'story']);
 const claim = (id: string) => { if (ids.has(id)) throw new Error(`Two headings on the page share the id "${id}"`); ids.add(id); return id; };
 
-// The schema on the site: no per-action levels (the last three columns) and no generated-file note.
-function siteSchema(md: string): string {
-	return md.split('\n')
-		.filter((l) => !l.startsWith('GENERATED from') && !l.startsWith('Levels per action'))
-		.map((l) => {
-			if (!l.startsWith('|')) return l;
-			const cells = l.split(/(?<!\\)\|/).slice(1, -1);
-			return cells.length === 7 ? `|${cells.slice(0, 4).join('|')}|` : l;
-		})
-		.join('\n');
-}
-
-// Links the first mention of each data source in every section (between headings) to its entry in
-// Data sources. Skips text inside links, code, headings and scripts, and the Data sources section.
+// Links the first mention of each data source in every section (between headings) to its heading in
+// Validate. Skips text inside links, code, headings and scripts, and the source's own section.
 const SOURCES: [RegExp, string][] = [
 	[/\bNPPES\b/, 'nppes'],
-	[/\b(?:US )?Census(?: geocoder)?\b/, 'us-census-geocoder'],
+	[/\b(?:US )?Census(?: [Gg]eocoder)?\b/, 'us-census-geocoder'],
 	[/\bNUCC\b/, 'nucc'],
 ];
 function linkSources(html: string): string {
-	let skip = 0, inSources = false, linked = new Set<string>();
+	let skip = 0, current = '', linked = new Set<string>();
 	return html.replace(/(<\/?([a-z][\w-]*)\b[^>]*>)|([^<]+)/gi, (m, tag: string, name: string, text: string) => {
 		if (tag) {
 			const n = name.toLowerCase();
 			const heading = /^h[1-6]$/.test(n);
 			if (heading && !tag.startsWith('</')) {
 				linked = new Set();
-				const id = /id="([^"]+)"/.exec(tag)?.[1];
-				if (n === 'h2') inSources = id === 'data-sources';
+				current = /id="([^"]+)"/.exec(tag)?.[1] ?? '';
 			}
 			if (heading || ['a', 'code', 'pre', 'script', 'button', 'summary'].includes(n)) skip += tag.startsWith('</') ? -1 : 1;
 			return m;
 		}
-		if (skip || inSources) return m;
+		if (skip) return m;
 		for (const [re, id] of SOURCES) {
-			if (linked.has(id)) continue;
+			if (linked.has(id) || id === current) continue;
 			text = text.replace(re, (t) => { linked.add(id); return `<a href="#${id}">${t}</a>`; });
 		}
 		return text;
 	});
 }
 
-function renderDoc(md: string, title: string): Section {
-	const id = claim(slug(title));
-	const heads: Section['heads'] = [];
-	const marked = new Marked({
-		gfm: true,
-		renderer: {
-			heading({ tokens, depth }: Tokens.Heading) {
-				if (depth === 1) return `<h2 id="${id}"><a class="anchor" href="#${id}">${esc(title)}</a></h2>\n`;
-				const text = this.parser.parseInline(tokens);
-				const hid = claim(slug(text));
-				if (depth === 2) heads.push({ id: hid, text: text.replace(/<[^>]+>/g, '') });
-				return `<h${depth + 1} id="${hid}"><a class="anchor" href="#${hid}">${text}</a></h${depth + 1}>\n`;
-			},
-			link({ href, tokens }: Tokens.Link) {
-				const text = this.parser.parseInline(tokens);
-				let to = href;
-				const [file = '', hash] = href.split('#');
-				if (/^[\w-]+\.md$/.test(file) && sectionId.has(file)) to = `#${hash || sectionId.get(file)}`;
-				else if (/^(\.\.\/|[\w-]+\/)/.test(href) && !/^https?:/.test(href)) to = `${REPO}/blob/main/${href.replace(/^(\.\.\/)+/, '')}`;
-				else if (/\.md$/.test(file) && !/^https?:/.test(href)) to = `${REPO}/blob/main/${file}`;
-				const external = /^https?:/.test(to);
-				return `<a href="${esc(to)}"${external ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
-			},
+const STORY_MARK = 'STORY-GOES-HERE';
+const md = readFileSync(new URL('demo/site/home.md', root), 'utf8')
+	.split('\n')
+	.map((l) => (l.startsWith('`<---') ? (l.includes('gif 1') ? STORY_MARK : '') : l))
+	.join('\n');
+const firstHeading = md.search(/^# /m);
+const intro = md.slice(0, firstHeading).trim();
+const rest = md.slice(firstHeading);
+
+const sections: Section[] = [];
+const marked = new Marked({
+	gfm: true,
+	renderer: {
+		heading({ tokens, depth }: Tokens.Heading): string {
+			const text = this.parser.parseInline(tokens);
+			const plain = text.replace(/<[^>]+>/g, '');
+			const id = claim(slug(plain));
+			if (depth === 1) sections.push({ id, title: plain, heads: [], body: '' });
+			else if (depth === 2) sections.at(-1)?.heads.push({ id, text: plain });
+			const level = Math.min(depth + 1, 6);
+			return `<h${level} id="${id}"><a class="anchor" href="#${id}">${text}</a></h${level}>\n`;
 		},
-	});
-	return { id, title, heads, body: marked.parse(md) as string };
-}
+		link({ href, tokens }: Tokens.Link): string {
+			const text = this.parser.parseInline(tokens);
+			// "#Aliases" (as Inkdrop writes them) → the heading's id on this page.
+			const to = href.startsWith('#') ? `#${slug(href.slice(1))}` : href;
+			const external = /^https?:/.test(to);
+			return `<a href="${esc(to)}"${external ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+		},
+	},
+});
+
+const STORY_HTML = `<section class="story" id="story" data-stage="0" aria-label="From a messy roster to a network">
+  <div class="story-bar">
+    <span class="story-steps" role="group" aria-label="Steps">
+      <button type="button" data-stage-btn="0"><b>1</b> Before</button>
+      <button type="button" data-stage-btn="1"><b>2</b> After</button>
+    </span>
+    <button type="button" class="story-play" id="story-play" aria-label="Pause">❚❚</button>
+  </div>
+  <div class="story-stage">
+    <div class="story-table"><table id="story-table"></table></div>
+    <div class="story-graph"><svg id="story-graph" role="img" aria-label="Providers, practice locations and billing entities, linked"></svg></div>
+  </div>
+</section>`;
 
 const icon = {
 	play: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 3.5v9l7-4.5z" stroke-linejoin="round"/></svg>',
@@ -155,7 +158,7 @@ function shell(sections: Section[], body: string): string {
 <aside class="side">
   <a class="brand" href="#top">Roster Mapper</a>
   <div class="quick">
-    <a href="app/">${icon.play} Open the app</a>
+    <a href="playground/">${icon.play} Playground</a>
     <a href="${REPO}" target="_blank" rel="noopener">${icon.repo} GitHub</a>
   </div>
   <details class="menu"><summary>Menu</summary></details>
@@ -183,56 +186,28 @@ ${body}
 }
 
 // ─── Home ───────────────────────────────────────────────────
-// The story under the hero: a few rows of the messiest sample, cleaned, then as a network.
+// The story: a few rows of the messiest sample, cleaned, then as a network.
 const STORY_FILE = 'hand-edited.csv';
 const storyData = JSON.stringify(await buildStory(root, STORY_FILE)).replace(/</g, '\\u003c');
 const STORY_JS = readFileSync(new URL('demo/site/story.js', root), 'utf8');
 
-const homeBody = `
-<section class="hero">
+// The hero: the intro's first paragraph is the lede; its links to playground/ become the button.
+const introParas = intro.split(/\n{2,}/);
+const lede = introParas.find((p) => !/^\[.*\]\(playground\/?\)$/.test(p.trim())) ?? '';
+const tryIt = introParas.map((p) => /^\[(.*)\]\(playground\/?\)$/.exec(p.trim())).find(Boolean);
+const hero = `<section class="hero">
 <h1>Roster Mapper</h1>
-<p class="lede">Provider rosters come in different shapes and formats. Roster Mapper maps any roster file to a <a href="#schema">canonical schema</a>, standardizes values against public sources, and produces a clean change file for your roster directory.</p>
+<p class="lede">${marked.parseInline(lede) as string}</p>
 <div class="actions">
-  <a class="btn primary" href="app/">${icon.play} Open the app</a>
+  <a class="btn primary" href="playground/">${icon.play} ${esc(tryIt?.[1] ?? 'Open the Playground')}</a>
 </div>
-</section>
+</section>`;
 
-<section class="story" id="story" data-stage="0" aria-label="From a messy roster to a network">
-  <div class="story-bar">
-    <span class="story-steps" role="group" aria-label="Steps">
-      <button type="button" data-stage-btn="0"><b>1</b> Before</button>
-      <button type="button" data-stage-btn="1"><b>2</b> After</button>
-    </span>
-    <button type="button" class="story-play" id="story-play" aria-label="Pause">❚❚</button>
-  </div>
-  <div class="story-stage">
-    <div class="story-table"><table id="story-table"></table></div>
-    <div class="story-graph"><svg id="story-graph" role="img" aria-label="Providers, practice locations and billing entities, linked"></svg></div>
-  </div>
-</section>
+const story = `${STORY_HTML}
 <script type="application/json" id="story-data">${storyData}</script>
-<script>${STORY_JS}</script>
+<script>${STORY_JS}</script>`;
+const body = (marked.parse(rest) as string).replace(`<p>${STORY_MARK}</p>`, story);
+if (!body.includes('id="story"')) throw new Error('home.md has no `<--- gif 1` line for the story');
 
-<h2 id="how-it-works"><a class="anchor" href="#how-it-works">How it works</a></h2>
-<ol class="steps">
-  <li><b>Read</b><span>Every sheet of an xlsx, xls or csv into rows. SSNs are removed as the file is read.</span></li>
-  <li><b>Map</b><span>Find the header row, match columns to the <a href="#schema">schema</a>, detect the action (add, update, term) and category.</span></li>
-  <li><b>Standardize</b><span>Dates, NPIs, tax IDs, ZIPs, phones, states and names into one format; rows that can't move forward are left out, with the reason.</span></li>
-  <li><b>Validate</b><span>NPIs against NPPES, addresses against the US Census geocoder.</span></li>
-  <li><b>Review</b><span>Providers, practice locations and billing entities, and how they connect.</span></li>
-  <li><b>Export</b><span>One workbook per sheet: Summary, Mapping, Data, Issues and Left out.</span></li>
-</ol>
-<p>Each step is described in <a href="#processing-steps">Processing steps</a>.</p>
-
-`;
-
-const docs = DOCS.map((d) => {
-	const md = readFileSync(new URL(`docs/${d.md}`, root), 'utf8');
-	return renderDoc(d.md === 'canonical_fields.md' ? siteSchema(md) : md, d.title);
-});
-const sections: Section[] = [
-	{ id: 'top', title: 'Introduction', heads: [{ id: 'how-it-works', text: 'How it works' }], body: homeBody },
-	...docs,
-];
-writeFileSync(new URL('index.html', out), shell(sections, linkSources(sections.map((p) => p.body).join('\n'))));
-console.log(`Wrote ${out.pathname}: one page, ${samples.length} sample rosters, the app.`);
+writeFileSync(new URL('index.html', out), shell(sections, linkSources(hero + '\n' + body)));
+console.log(`Wrote ${out.pathname}: one page, ${samples.length} sample rosters, the playground.`);

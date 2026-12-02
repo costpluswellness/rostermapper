@@ -1,4 +1,4 @@
-// Serves demo/_site/ locally as Netlify does: the _redirects rules for app/session and app/file, and
+// Serves demo/_site/ locally as Netlify does: the _redirects rules for playground/session and playground/file, and
 // the lookup function. `pnpm demo` builds the site first; PORT picks the port (default 8787).
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -14,13 +14,15 @@ createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	let path = decodeURIComponent(url.pathname);
 	const sample = url.searchParams.get('sample');
-	if (path.startsWith('/app/api/')) {
+	// The app was at /app/ before it moved to /playground/ (as _redirects does).
+	if (path === '/app' || path.startsWith('/app/')) return void res.writeHead(301, { location: '/playground' + path.slice(4) + url.search }).end();
+	if (path.startsWith('/playground/api/')) {
 		const { status, body } = await answerLookup(path, url.searchParams);
 		return void res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 	}
 	// The same rules as _redirects (scripts/build-demo-site.ts).
-	if (path === '/app/session') path = sample ? `/app/sessions/${sample}.json` : '/app/sessions/index.json';
-	else if (path === '/app/file' && sample) path = `/rosters/${sample}`;
+	if (path === '/playground/session') path = sample ? `/playground/sessions/${sample}.json` : '/playground/sessions/index.json';
+	else if (path === '/playground/file' && sample) path = `/rosters/${sample}`;
 	let file = resolve(dir, '.' + path);
 	if (existsSync(file) && statSync(file).isDirectory()) {
 		if (!path.endsWith('/')) return void res.writeHead(301, { location: path + '/' + url.search }).end();

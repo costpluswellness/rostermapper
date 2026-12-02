@@ -68,14 +68,14 @@ Set once per sheet, not mapped from columns, and written into every record. The 
 | `billing.city` | Billing city | string |  | · | · | · |
 | `billing.state` | Billing state | enum | 2-letter state | · | · | · |
 | `billing.zip` | Billing ZIP code | digits | `XXXXX` | · | · | · |
-| `billing.phone` | Phone number for this location | digits | `XXX-XXX-XXXX` | · | · | · |
+| `billing.phone` | Billing phone number | digits | `XXX-XXX-XXXX` | · | · | · |
 
 ## Network
 
 | Field | Description | Type | Format / values | ADD | UPDATE | TERM |
 | --- | --- | --- | --- | :-: | :-: | :-: |
-| `network.contract_id` | The contract in your system this roster belongs to, typed on the Upload step | string |  | · | · | · |
-| `network.sender_email` | Email address of whoever sent the roster, typed on the Upload step | string |  | · | · | · |
+| `network.contract_id` | The contract in your system this roster belongs to, typed at Download or set with `--contract-id` | string |  | · | · | · |
+| `network.sender_email` | Email address of whoever sent the roster, typed at Download or set with `--sender-email` | string |  | · | · | · |
 | `network.action_type` | Action the sender is requesting. Detected per row when the file has no action column: TERM if the sheet or file name mentions a termination, otherwise ADD. | enum | `ADD`, `UPDATE`, `TERM` | R | R | R |
 | `network.effective_date` | Requested effective date of the add, update or termination | date | `YYYY-MM-DD` | R | R | R |
 | `network.is_primary_location` | Whether this is the provider's primary service location | boolean | `0` or `1` | · | · | · |

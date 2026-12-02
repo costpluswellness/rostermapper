@@ -1,4 +1,4 @@
-// The public demo's lookups: the UI asks app/api/nppes, app/api/census and app/api/nppes-name, as it
+// The public demo's lookups: the UI asks playground/api/nppes, playground/api/census and playground/api/nppes-name, as it
 // asks the CLI's local server (NPPES and the Census geocoder have no CORS). Answers are public data,
 // so the CDN keeps them for a day and asks the source again only after that.
 import { answerLookup, useDiskCache } from '../../../src/validate/lookup.ts';
@@ -14,4 +14,4 @@ export default async (req: Request): Promise<Response> => {
 	});
 };
 
-export const config = { path: ['/app/api/nppes', '/app/api/census', '/app/api/nppes-name'] };
+export const config = { path: ['/playground/api/nppes', '/playground/api/census', '/playground/api/nppes-name'] };

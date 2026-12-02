@@ -29,7 +29,7 @@ npm install -g rostermapper
 rostermapper roster.xlsx
 ```
 
-That writes `output/RM_roster_<sheet>.xlsx`. Pass a folder to map every roster in it, `--steps` to see each step's result, or `--ui` to open the UI. As a library: `npm install rostermapper`. See **[Usage](docs/usage.md)** for the command line, the UI, the library and embedding.
+That opens the UI with the file loaded. `--no-ui` runs in the terminal instead and writes `output/RM_roster_<sheet>.xlsx`. Pass a folder to map every roster in it, or `--steps` to see each step's result. As a library: `npm install rostermapper`. See **[Usage](docs/usage.md)** for the command line, the UI, the library and embedding.
 
 ## Docs
 

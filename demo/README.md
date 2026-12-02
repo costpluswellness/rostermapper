@@ -1,6 +1,6 @@
 # Demo site
 
-The public demo: one page (the home sections, then `docs/*.md` inlined, with a sidebar), the UI at `/app/`, and sample rosters. The home page plays a few rows of `hand-edited.csv` from as sent to the providers, locations and billing entities they describe. Hosted on Netlify (`netlify.toml` at the repo root).
+The public demo: one page written in `site/home.md` (with a sidebar), the UI at `/playground/` (`/app/` redirects there), and sample rosters. The home page plays a few rows of `hand-edited.csv` from as sent to the providers, locations and billing entities they describe. Hosted on Netlify (`netlify.toml` at the repo root).
 
 ```bash
 pnpm demo          # builds the library and UI, then the site into demo/_site/
@@ -10,12 +10,13 @@ pnpm demo:serve    # serves demo/_site/ on http://localhost:8787, as Netlify wou
 | Path | What it is |
 | --- | --- |
 | `rosters/` | The sample rosters, `npis.json` (the NPPES sample they're built from) and `manifest.json` (what each one shows, for the app's sample list) |
+| `site/home.md` | The page's text. Before the first `#` heading: the hero (lede, and a link to `playground/` as the button). Each `#` heading is a sidebar section. A line starting `` `<--- gif 1`` is where the story goes; other `` `<---`` lines are media placeholders, left out of the page |
 | `site/style.css` | The site's look; the page is written by `scripts/build-demo-site.ts` |
 | `site/story.js` | The home page's animation: before (as sent) → after (the network). Its data comes from `buildStory` in `scripts/demo-previews.ts`: the library's own cleaning and `groupEntities`, at build time |
-| `netlify/functions/lookup.mts` | `app/api/nppes`, `app/api/census` and `app/api/nppes-name`, through `answerLookup` (NPPES and the Census geocoder have no CORS) |
+| `netlify/functions/lookup.mts` | `playground/api/nppes`, `playground/api/census` and `playground/api/nppes-name`, through `answerLookup` (NPPES and the Census geocoder have no CORS) |
 | `_site/` | The built site. Not committed |
 
-The UI asks its host for `session` and `file`, with the page's query string. The site's `_redirects` answers `app/session?sample=<file>` with that roster's name and the list of samples, and `app/file?sample=<file>` with the roster itself, so `/app/?sample=hand-edited.csv` opens it straight away. See [Embedding the UI](../docs/usage.md#embedding-the-ui).
+The UI asks its host for `session` and `file`, with the page's query string. The site's `_redirects` answers `playground/session?sample=<file>` with that roster's name and the list of samples, and `playground/file?sample=<file>` with the roster itself, so `/playground/?sample=hand-edited.csv` opens it straight away. See [Embedding the UI](../docs/usage.md#embedding-the-ui).
 
 ## The sample rosters
 

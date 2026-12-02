@@ -27,12 +27,13 @@ import { version } from '../../package.json';
 const HELP = `Map provider roster files to the Roster Mapper schema.
 
 Usage
-  rostermapper <file> [options]      run every step and save the result to output/
+  rostermapper <file>                open the UI with this file loaded (in a terminal)
+  rostermapper <file> -o <path>      run every step in the terminal and save the result
   rostermapper <file|folder>...      several files (or every one in a folder), into
                                      output/<date-time>/, with a summary.xlsx
   rostermapper <file> --steps        the same, one step at a time, showing each
                                      step's result (to debug a roster)
-  rostermapper <file> --ui           open the UI with this file loaded
+  rostermapper <file> --no-ui        run in the terminal, saving to output/
   rostermapper                       open the UI and upload files there
   rostermapper fields [--json]       list the schema's fields
 
@@ -74,7 +75,8 @@ Options
                          in a terminal, wait for Enter between steps (q stops)
       --why              print the mapping and the reasons behind it
       --json             print the full result (mapping and records) as JSON
-      --ui               open the UI in the browser instead
+      --ui               open the UI (the default for one file in a terminal)
+      --no-ui            run in the terminal instead, saving to output/
       --send <url>       with --ui: a "Send" button next to Download that POSTs
                          the result (every sheet's records, mapping and counts)
                          as JSON to this URL, with the page's query string
@@ -82,7 +84,8 @@ Options
   -h, --help             print this help
 
 Examples
-  rostermapper roster.xlsx                    # output/RM_roster_Sheet1.xlsx
+  rostermapper roster.xlsx                    # the UI, with this file loaded
+  rostermapper roster.xlsx --no-ui            # output/RM_roster_Sheet1.xlsx
   rostermapper roster.xlsx --steps            # debug: see each step's result
   rostermapper roster.xlsx --sheet "Adds" --action term
   rostermapper roster.xlsx --mapping sender-overrides.csv
@@ -124,7 +127,7 @@ const defaultIo = (): Io => ({
 const OPTIONS = {
 	ui: { type: 'boolean' },
 	send: { type: 'string' },
-	'no-ui': { type: 'boolean' }, // the default now; still accepted
+	'no-ui': { type: 'boolean' }, // run in the terminal even when the UI would open
 	sheet: { type: 'string', short: 's' },
 	mapping: { type: 'string', short: 'm' },
 	action: { type: 'string', short: 'a' },
@@ -254,8 +257,11 @@ function stepper(io: Io, out: Output): OnStep {
 
 async function single(file: string, opts: Flags, settings: Settings, io: Io): Promise<number> {
 	const { out, err } = io;
-	// With no -o, the result goes to ./output/ (not with --ui or --json). A path ending in / is a folder, made if missing.
-	const output = opts.output ?? (!opts.ui && !opts.json ? OUTPUT_DIR : undefined);
+	// One file in a terminal opens the UI, unless a flag asks for terminal output (-o, --json, --steps,
+	// --why) or --no-ui. Piped or in CI (no terminal) it runs here, as a batch always does.
+	const wantsUi = opts.ui || (!!io.terminal && !opts['no-ui'] && opts.output === undefined && !opts.json && !opts.steps && !opts.why);
+	// With no -o, the result goes to ./output/ (not in the UI or with --json). A path ending in / is a folder, made if missing.
+	const output = opts.output ?? (!wantsUi && !opts.json ? OUTPUT_DIR : undefined);
 	const toDir = output !== undefined && (output === OUTPUT_DIR || /[\\/]$/.test(output) || isDirectory(output));
 	const format = output === undefined || toDir ? undefined : extname(output).toLowerCase();
 	if (format !== undefined && format !== '.csv' && format !== '.json' && format !== '.xlsx') return print(err, '--output must be a directory or end in .xlsx, .csv or .json.', 1);
@@ -273,7 +279,7 @@ async function single(file: string, opts: Flags, settings: Settings, io: Io): Pr
 	}
 	sheets = sheets.filter((s) => s.rows.length);
 
-	const ui = opts.ui && !opts.json ? io.openUi : undefined;
+	const ui = wantsUi && !opts.json ? io.openUi : undefined;
 	if (opts.ui && !ui) err.write(opts.json ? `--ui is ignored with --json.\n` : `Can't open the UI here; running in the terminal.\n`);
 	if (ui) {
 		const session = {
