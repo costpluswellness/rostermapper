@@ -17,7 +17,7 @@
 #                candidate scoring at most 0.6, offered on the Map step, never mapped over an alias
 #   hidden       true: the Map step leaves the field out of its table unless a column maps to it
 #                (every other field always has a row there, mapped or not)
-#   input        true: typed on the Upload step, one value for every row; never mapped from a column,
+#   input        true: typed at Download (or a CLI flag), one value for every row; never mapped from a column,
 #                left out of the Map, Standardize and Validate steps. Needs hidden: true and no aliases,
 #                so it reaches the output only when filled
 
@@ -595,7 +595,7 @@ billing:
       - Pay-to Zip
   phone:
     type: digits
-    description: Phone number for this location
+    description: Billing phone number
     format: "`XXX-XXX-XXXX`"
     values: [ phone ]
     aliases:
@@ -607,13 +607,13 @@ network:
     type: string
     hidden: true
     input: true
-    description: The contract in your system this roster belongs to, typed on the Upload step
+    description: The contract in your system this roster belongs to, typed at Download or set with `--contract-id`
     aliases: []
   sender_email:
     type: string
     hidden: true
     input: true
-    description: Email address of whoever sent the roster, typed on the Upload step
+    description: Email address of whoever sent the roster, typed at Download or set with `--sender-email`
     values: [ email ]
     aliases: []
   action_type:

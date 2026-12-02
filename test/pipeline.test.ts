@@ -126,6 +126,21 @@ test('CLI: writes a workbook per sheet to the output folder', async () => {
 	assert.match(io.text(), /Sheet1 · MIXED · individual/);
 });
 
+test('CLI: one file in a terminal opens the UI; -o, --steps, --no-ui or a pipe stay in the terminal', async () => {
+	const run = async (args: string[], terminal: boolean) => {
+		let opened: string | undefined;
+		const io = { ...quiet(), terminal, openUi: async (s: { name?: string | undefined }) => { opened = s.name ?? ''; return 'http://localhost/'; } };
+		assert.equal(await main(args, io), 0);
+		return opened;
+	};
+	const dir = mkdtempSync(join(tmpdir(), 'rm-'));
+	assert.equal(await run([FIXTURE], true), 'roster.csv');
+	assert.equal(await run([FIXTURE, '-o', dir + '/'], true), undefined);
+	assert.equal(await run([FIXTURE, '--steps', '-o', dir + '/'], true), undefined);
+	assert.equal(await run([FIXTURE, '--no-ui', '--no-nppes', '--no-census', '-o', dir + '/'], true), undefined);
+	assert.equal(await run([FIXTURE, '-o', dir + '/'], false), undefined);
+});
+
 test('CLI: --steps prints each step', async () => {
 	const dir = mkdtempSync(join(tmpdir(), 'rm-'));
 	const io = quiet();

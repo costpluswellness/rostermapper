@@ -14,6 +14,8 @@ createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	let path = decodeURIComponent(url.pathname);
 	const sample = url.searchParams.get('sample');
+	// The app was at /playground/ for a while (as _redirects does).
+	if (path === '/playground' || path.startsWith('/playground/')) return void res.writeHead(301, { location: '/app' + path.slice(11) + url.search }).end();
 	if (path.startsWith('/app/api/')) {
 		const { status, body } = await answerLookup(path, url.searchParams);
 		return void res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));

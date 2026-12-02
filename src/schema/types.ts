@@ -31,7 +31,7 @@ export interface FieldSpec {
 	related?: readonly string[];
 	/** The Map step leaves the field out of its table unless a column maps to it. */
 	hidden?: boolean;
-	/** Typed on the Upload step, one value for every row; never mapped from a column. */
+	/** Typed at Download (or a CLI flag), one value for every row; never mapped from a column. */
 	input?: boolean;
 }
 

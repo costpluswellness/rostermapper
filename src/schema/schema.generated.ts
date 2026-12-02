@@ -855,7 +855,7 @@ export const schema: Schema = {
 			},
 			"phone": {
 				"type": "digits",
-				"description": "Phone number for this location",
+				"description": "Billing phone number",
 				"format": "`XXX-XXX-XXXX`",
 				"values": [
 					"phone"
@@ -872,14 +872,14 @@ export const schema: Schema = {
 				"type": "string",
 				"hidden": true,
 				"input": true,
-				"description": "The contract in your system this roster belongs to, typed on the Upload step",
+				"description": "The contract in your system this roster belongs to, typed at Download or set with `--contract-id`",
 				"aliases": []
 			},
 			"sender_email": {
 				"type": "string",
 				"hidden": true,
 				"input": true,
-				"description": "Email address of whoever sent the roster, typed on the Upload step",
+				"description": "Email address of whoever sent the roster, typed at Download or set with `--sender-email`",
 				"values": [
 					"email"
 				],

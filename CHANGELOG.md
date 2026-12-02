@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CLI: one file in a terminal opens the UI with it loaded. `-o`, `--json`, `--steps`, `--why` or the new `--no-ui` keep it in the terminal, as do several files, a folder, and runs outside a terminal (piped, CI)
+- Demo site: the page is written in `demo/site/home.md` (it replaces the inlined docs); the app stays at `/app/`, with `/playground/` redirecting there
+- Schema: `billing.phone` is described as the billing phone number; contract ID and sender email say they're typed at Download (or set with `--contract-id` / `--sender-email`)
+
 - Demo site: one page. The docs (Usage, Processing steps, Data sources, Schema) are sections of the home page, with the sidebar linking to them; the old `/docs/*.html` pages redirect there. The schema leaves out the per-action levels. The hero has one button, Open the app
 - Demo site: under the hero, a few rows of the hand-edited sample as sent (before), then the providers, practice locations and billing entities they describe (after; hover a card to trace its chain). Built from the library's own cleaning and grouping at build time; plays when in view, with steps and pause; reduced motion shows the graph still
 - docs/data_sources.md: NPPES, the US Census geocoder and NUCC, and how each is used. The demo site links each mention of them to it
