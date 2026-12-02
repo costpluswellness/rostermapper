@@ -621,6 +621,7 @@ network:
     description: "Action the sender is requesting. Detected per row when the file has no action column: TERM if the sheet or file name mentions a termination, otherwise ADD."
     format: "`ADD`, `UPDATE`, `TERM`"
     required: [ ADD, UPDATE, TERM ]
+    values: [ action, enum ]
     aliases:
       - action
       - action type

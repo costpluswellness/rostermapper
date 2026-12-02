@@ -161,3 +161,24 @@ test('node: mapFiles maps a folder into a run folder with summary.xlsx', async (
 	assert.deepEqual(readdirSync(dir).sort(), ['RM_roster_Sheet1.xlsx', 'summary.xlsx']);
 	assert.equal(entries[0]?.movedForward, 4);
 });
+
+test('action: a column of actions maps by its values, even under a header that mentions a termination', () => {
+	// As in a real roster: one header for the action, the effective date and the reason; the sheet named for all three.
+	const rows = [
+		['ACTION/ EFFECTIVE DATE / CHANGE OR TERM REASON', 'EFF DATE', 'Last Name', 'First Name', 'NPI'],
+		['Add', '2026-12-01', 'Doe', 'Jane', '1999990009'],
+		['Add', '2027-02-01', 'Smith', 'John', '1999990017'],
+		['Term', '2027-02-01', 'Lopez', 'Ana', '1999990025'],
+	];
+	const r = automap(rows, { sheetName: 'ADD TERMS CHANGES' });
+	assert.equal(r.mapping['network.action_type']?.column, 0);
+	assert.deepEqual(r.action.rows, ['ADD', 'ADD', 'TERM']);
+});
+
+test('action: a sheet name that lists several actions marks no row TERM; one that names only terminations still does', () => {
+	const rows = [['Last Name', 'NPI'], ['Doe', '1999990009']];
+	assert.deepEqual(automap(rows, { sheetName: 'ADD TERMS CHANGES' }).action.rows, ['ADD']);
+	assert.deepEqual(automap(rows, { sheetName: 'Adds and Changes' }).action.rows, ['ADD']);
+	assert.deepEqual(automap(rows, { sheetName: 'LOC TERM' }).action.rows, ['TERM']);
+	assert.deepEqual(automap(rows, { fileName: 'Q3 Terminations.xlsx' }).action.rows, ['TERM']);
+});

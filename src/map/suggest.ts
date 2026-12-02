@@ -5,13 +5,13 @@
 //     header is about a field another column holds ("Directory Verbiage Primary Specialty")
 // and the candidate must be
 //   · a header match scoring at least SUGGEST_MIN ("Prov Lic" → license_number), or
-//   · a values-only guess when the values are distinctive (NPIs, TINs, taxonomies, DEAs, emails, URLs).
+//   · a values-only guess when the values are distinctive (NPIs, TINs, taxonomies, DEAs, emails, URLs, actions).
 // Values-only guesses for states, ZIPs and phones are left out: every address block has them.
 // Each column and each field appears in at most one suggestion, best score first.
 import type { Assignment, ColumnMatch, ColumnProfile } from '../schema/types';
 
 export const SUGGEST_MIN = 0.35;
-const DISTINCT_VALUES = new Set(['npi', 'tin', 'taxonomy', 'dea', 'email', 'url']);
+const DISTINCT_VALUES = new Set(['npi', 'tin', 'taxonomy', 'dea', 'email', 'url', 'action']);
 
 export interface Suggestion {
 	field: string;

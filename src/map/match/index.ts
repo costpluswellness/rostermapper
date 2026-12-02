@@ -7,7 +7,8 @@
 //                   "Type of Provider" is degree), then the field's own name +0.02 ("Degree" over "Title")
 //                   alias ⊂ header = 0.5 + 0.4 × coverage (neutral words don't count)
 //                   retried against the header minus slot words ("Secondary Taxonomy"): −0.05
-//   3. reject if    the extra words include a qualifier ("billing", "supervising", …)
+//   3. reject if    the extra words include a qualifier ("billing", "supervising", …), unless the
+//                   values are a type only this field takes (Add/Term under "Action / Term Reason")
 //                   the header names a slot the field doesn't hold ("Taxonomy 2" ≠ taxonomy_1)
 //                   the header equals a `not` alias, word for word in order
 // Value rules (column type vs field values):
@@ -27,9 +28,9 @@ export const RELATED_MAX = 0.6;
 export const THRESHOLDS = { mapped: 0.85, weak: 0.5 } as const;
 
 // Types specific enough that a mismatch is strong evidence against a field.
-const STRONG = new Set<ValueType>(['npi', 'tin', 'ssn', 'taxonomy', 'date', 'phone', 'zip', 'state', 'gender', 'email', 'url', 'dea']);
+const STRONG = new Set<ValueType>(['npi', 'tin', 'ssn', 'taxonomy', 'date', 'phone', 'zip', 'state', 'gender', 'email', 'url', 'dea', 'action']);
 // Types specific enough to propose a field from values alone.
-const VALUE_ONLY = new Set<ValueType>(['npi', 'tin', 'taxonomy', 'dea', 'phone', 'zip', 'state', 'gender', 'url']);
+const VALUE_ONLY = new Set<ValueType>(['npi', 'tin', 'taxonomy', 'dea', 'phone', 'zip', 'state', 'gender', 'url', 'action']);
 
 /**
  * Rank candidate fields for every column, then pick one column per field.
@@ -95,8 +96,11 @@ function scoreField(header: Words, field: CompiledField, column: ColumnProfile, 
 	const hit = bestEntry(header, field.entries, m.neutral);
 	if (!hit) return null;
 
+	// A qualifier says the data is someone else's ("Billing Zip"), unless the values could only be this
+	// field's: a column of Add/Term under "Action / Term Reason" is still the action.
 	const qualifiers = hit.extra.filter((w) => m.qualifiers.has(w));
-	if (qualifiers.length) return { reject: `qualifier "${qualifiers.join(', ')}"` };
+	const ownValues = field.types.includes(column.type) && m.fields.filter((f) => f.types.includes(column.type)).length === 1;
+	if (qualifiers.length && !ownValues) return { reject: `qualifier "${qualifiers.join(', ')}"` };
 	if (field.not.some((n) => n.seq === header.seq)) return { reject: 'listed under not' };
 
 	const digitSlots = hit.extra.filter((w) => /^\d$/.test(w)).map(Number);

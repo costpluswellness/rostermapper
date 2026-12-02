@@ -327,7 +327,7 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .entities > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .entities > ul { gap: 8px; }
 /* Cards: one size and one layout per kind, every row always there */
-.entities > ul > li { display: flex; flex-direction: column; min-height: var(--card-h, 0); background: var(--bg-kind); border: 1px solid var(--line-kind); border-radius: 7px; padding: 8px 10px; cursor: pointer; font-size: 12.5px; line-height: 1.4; }
+.entities > ul > li { display: flow-root; min-height: var(--card-h, 0); background: var(--bg-kind); border: 1px solid var(--line-kind); border-radius: 7px; padding: 8px 10px; cursor: pointer; font-size: 12.5px; line-height: 1.4; }
 .entities.provider > ul > li { --card-h: 6.4rem; }
 .entities.practice > ul > li { --card-h: 5.2rem; }
 .entities.billing > ul > li { --card-h: 4.4rem; }
@@ -377,9 +377,11 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 
 /* Cards (graph and table): name with the network tags top right, then blocks of label-free lines
  * split by hairlines. Tags (NPI, TIN, LIC) only where a value doesn't say what it is. */
-.rm .card-head { display: flex; align-items: flex-start; gap: 8px; }
-.rm .card-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.rm .meta { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+/* The network tags float top right, so the name and the lines under it flow up beside them: no gap
+ * when the tags and date are taller than the name. */
+.rm .card-head { display: contents; }
+.rm .card-title { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.rm .meta { float: right; margin: 0 0 4px 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .rm .meta-tags { display: flex; gap: 3px; }
 .rm .meta .date { font: inherit; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; background: none; border: 0; padding: 0 2px; border-radius: 3px; cursor: pointer; }
 .rm .meta button.date:hover { color: inherit; background: var(--panel); text-decoration: underline dotted; }
@@ -416,7 +418,7 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .legend .sugg:hover { background: var(--weak-soft); color: var(--weak); }
 #links path.term { stroke: var(--bad); stroke-dasharray: 4 3; opacity: .7; }
 .chains td.network { white-space: nowrap; }
-.chains td.network .meta { align-items: flex-start; margin-top: 2px; }
+.chains td.network .meta { float: none; margin: 2px 0 0; align-items: flex-start; }
 .chains tr.term td { background: color-mix(in srgb, var(--bad) 5%, transparent); }
 .legend { display: inline-flex; gap: 10px; color: var(--muted); }
 .sheet-bar h3 { margin: 0; }

@@ -894,6 +894,10 @@ export const schema: Schema = {
 					"UPDATE",
 					"TERM"
 				],
+				"values": [
+					"action",
+					"enum"
+				],
 				"aliases": [
 					"action",
 					"action type",
