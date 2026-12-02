@@ -301,7 +301,8 @@ function showCard(kind, row, { scroll = true } = {}) {
 // network line (providers), and what doesn't fit in a row.
 const cardHtml = (kind, e, { fixes = true } = {}) => {
   const c = entityCard(kind, e);
-  return `<div class="card-head"><b class="card-title">${c.head}</b>${c.meta}</div><div class="card-body">${c.rows}</div>` +
+  // The tags come first so they float top right, beside the name and the lines under it.
+  return `<div class="card-head">${c.meta}<b class="card-title">${c.head}</b></div><div class="card-body">${c.rows}</div>` +
     (fixes && c.fixes ? `<ul class="fixes">${c.fixes}</ul>` : '');
 };
 
