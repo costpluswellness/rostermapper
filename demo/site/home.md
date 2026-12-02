@@ -50,13 +50,13 @@ npm install rostermapper
 
 ## RosterMapper in use
 
-RosterMapper is made [open source](https://github.com/costpluswellness/rostermapper) to support direct contracting efforts by self-insured employers nationwide. It is developed by the team \[Cost Plus Wellness] for its in-house roster management pipeline (read more at \[costpluswellness.com/blog]).
+RosterMapper is made [open source](https://github.com/costpluswellness/rostermapper) to support direct contracting efforts by self-insured employers nationwide. It is developed by the team at [Cost Plus Wellness](https://costpluswellness.com) for its in-house roster management pipeline.
 
 ## Schema
 
 ### Fields
 
-RosterMapper adopts the following schema as its canonical schema. This schema was adopted by the \[Cost Plus Wellness] team over time. It's based on minimal-necessary. Many of the fields aren't required. Other payers or roster directories may have different requirements.
+RosterMapper adopts the following schema as its canonical schema. This schema was adopted by the [Cost Plus Wellness](https://costpluswellness.com) team over time. It's based on minimal-necessary. Many of the fields aren't required. Other payers or roster directories may have different requirements.
 
 #### Provider
 

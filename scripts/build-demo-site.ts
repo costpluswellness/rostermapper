@@ -52,7 +52,7 @@ const slug = (text: string) => text.toLowerCase().replace(/<[^>]+>/g, '').replac
 // the lede, a link to playground/ the button); each # heading is a section in the sidebar, with its
 // ## headings under it. Headings drop a level (the page's h1 is the hero's). A line starting
 // "`<--- gif 1" is where the story goes; other "`<---" lines are placeholders for media still to make.
-type Section = { id: string; title: string; heads: { id: string; text: string }[]; body: string };
+type Section = { id: string; title: string; heads: { id: string; text: string; depth: 2 | 3 }[]; body: string };
 
 const ids = new Set(['top', 'story']);
 const claim = (id: string) => { if (ids.has(id)) throw new Error(`Two headings on the page share the id "${id}"`); ids.add(id); return id; };
@@ -104,7 +104,7 @@ const marked = new Marked({
 			const plain = text.replace(/<[^>]+>/g, '');
 			const id = claim(slug(plain));
 			if (depth === 1) sections.push({ id, title: plain, heads: [], body: '' });
-			else if (depth === 2) sections.at(-1)?.heads.push({ id, text: plain });
+			else if (depth === 2 || depth === 3) sections.at(-1)?.heads.push({ id, text: plain, depth });
 			const level = Math.min(depth + 1, 6);
 			return `<h${level} id="${id}"><a class="anchor" href="#${id}">${text}</a></h${level}>\n`;
 		},
@@ -139,9 +139,10 @@ const icon = {
 };
 
 function shell(sections: Section[], body: string): string {
+	// Each section, with its ## and ### headings under it; only the section in view is open (see the script below).
 	const nav = sections.map((p) => {
-		const sub = p.heads.length ? `<div class="sub">${p.heads.map((h) => `<a href="#${h.id}">${h.text}</a>`).join('')}</div>` : '';
-		return `<a class="page" href="#${p.id}">${esc(p.title)}</a>${sub}`;
+		const sub = p.heads.length ? `<div class="sub">${p.heads.map((h) => `<a class="l${h.depth}" href="#${h.id}">${h.text}</a>`).join('')}</div>` : '';
+		return `<div class="group"><a class="page" href="#${p.id}">${esc(p.title)}</a>${sub}</div>`;
 	}).join('\n      ');
 	return `<!doctype html>
 <html lang="en">
@@ -173,10 +174,24 @@ ${body}
 </article>
 </main>
 <script>
-  // Mark the section in view in the sidebar.
+  // Mark the heading in view in the sidebar, and open only its section.
   const links = [...document.querySelectorAll('.side nav a')];
   const targets = links.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean);
-  const mark = () => { let on = targets[0]; for (const t of targets) if (t.getBoundingClientRect().top < 120) on = t; links.forEach((a) => a.classList.toggle('active', on && a.hash === '#' + on.id)); };
+  // A click opens the clicked heading's section at once (the last sections can't scroll to the top).
+  let clicked = null, until = 0;
+  const mark = () => {
+    if (clicked && Date.now() < until) return show(clicked);
+    let on = targets[0];
+    for (const t of targets) if (t.getBoundingClientRect().top < 120) on = t;
+    show(links.find((a) => on && a.hash === '#' + on.id));
+  };
+  const show = (active) => {
+    links.forEach((a) => a.classList.toggle('active', a === active));
+    document.querySelectorAll('.side nav .group').forEach((g) => g.classList.toggle('open', !!active && g.contains(active)));
+  };
+  links.forEach((a) => a.addEventListener('click', () => { clicked = a; until = Date.now() + 800; show(a); }));
+  addEventListener('wheel', () => { until = 0; }, { passive: true });
+  addEventListener('touchmove', () => { until = 0; }, { passive: true });
   addEventListener('scroll', mark, { passive: true }); mark();
   links.forEach((a) => a.addEventListener('click', () => document.querySelector('.menu')?.removeAttribute('open')));
 </script>
