@@ -15,7 +15,6 @@ const NONE = { provider: 'No provider', practice: 'No practice location', billin
 export function renderReview() {
   const issues = issueGroups();
   renderHead();
-  renderSheetTabs();
   renderPeek();
   renderToMap();
   renderChecksBar();
@@ -40,28 +39,8 @@ function renderHead() {
     plural(all.rows, 'row'), `${all.movedForward} moved forward`, `${all.leftOut} left out`, `${plural(all.withIssues, 'row')} with issues`].filter(Boolean).join(' · ');
 }
 
-// The file's sheets as tabs, each with its row count; × ignores one (left out of Results and the download), ↺ brings it back.
-function renderSheetTabs() {
-  const tabs = $('sheet-tabs');
-  tabs.hidden = state.sheets.length < 2;
-  if (tabs.hidden) return;
-  tabs.innerHTML = state.sheets.map(({ name }) => {
-    const off = isIgnored(state.name, name);
-    const result = sheetResult(name);
-    const n = result ? counts(result.records).rows : '';
-    return `<button type="button" data-sheet="${esc(name)}" class="${name === state.sheet ? 'on' : ''}${off ? ' ignored' : ''}"${off ? ' title="Ignored: left out of Results and the download"' : ''}>${esc(name)}` +
-      `${n !== '' ? ` <small class="muted">${n}</small>` : ''}<span class="x" data-ignore="${esc(name)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and the download'}">${off ? '↺' : '×'}</span></button>`;
-  }).join('');
-}
-$('sheet-tabs').onclick = (e) => {
-  const x = e.target.closest('[data-ignore]');
-  if (x) return toggleIgnored(state.name, x.dataset.ignore);
-  const b = e.target.closest('[data-sheet]');
-  if (b && b.dataset.sheet !== state.sheet) { remember(); pickSheet(b.dataset.sheet); }
-};
-
-// Download: a dialog first, with the workbook's sheets (untick one to leave it out, as × on its tab
-// does) and its first rows, then one workbook for the file: every sheet kept, each as it was left here.
+// Download: a dialog first, with the workbook's sheets (untick one to leave it out, as × on the sheet in
+// the sidebar does) and its first rows, then one workbook for the file: every sheet kept, each as it was left here.
 const PREVIEW_ROWS = 12;
 function downloadResults() {
   remember();

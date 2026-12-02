@@ -97,8 +97,6 @@
       <button type="button" id="download" class="primary" title="One workbook: Summary, Mapping, Data, Issues and Left out, for every sheet not ignored">Download</button>
     </span>
   </header>
-  <!-- The file's sheets: click one to open it; × ignores it (left out of Results and the download), ↺ brings it back. -->
-  <nav class="tabs sheet-tabs" id="sheet-tabs" aria-label="Sheets" hidden></nav>
   <!-- Data: the header row and the first rows as written. Mapping: only the fields still to map. Both short and fixed. -->
   <div class="top-blocks">
     <section class="block" id="data-block">
@@ -235,7 +233,7 @@
     <li>Other NPPES results are suggestions: accept one with "Use"; "undo" puts yours back.</li>
     <li>A provider NPI that NPPES lists under someone else drops the row. When NPPES has the provider under another NPI, "Use" puts it in and keeps the row.</li></ul></section>
   <section data-how="review"><h3>Review</h3><ul>
-    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Download, then the sheet's data, the fields still to map, and its network. Its sheets are tabs: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and the download; ↺ brings it back.</li>
+    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Download, then the sheet's data, the fields still to map, and its network. Its sheets are listed under it in the sidebar: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and the download; ↺ brings it back.</li>
     <li>The graph shows which providers work at which locations and bill through which entities; the table lists each combination with its rows.</li>
     <li>Each card carries the checks: values are taken as confirmed unless marked: ⚠ a suggestion ("Use" accepts it), ✕ a failure, green a value filled in or changed on its own from NPPES or Census (hover to see the old value). Click an NPI to open it in the NPPES NPI Registry.</li>
     <li>Click a card to pin it and see its problems: "add" types a missing value, "edit address" opens every part of a practice or billing address to fix together (the new address is looked up again).</li>

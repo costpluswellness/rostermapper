@@ -32,8 +32,14 @@ export function renderFiles() {
   };
   // Under each file, its sheets (tabs), each opening at Review; an ignored one struck through.
   const open = (i) => state.step === 'review' && i === state.current;
+  // Each sheet's row count, and × (↺ once ignored) to leave it out of Results and the download.
   const sheets = (f, i) => f.status === 'done' && f.results.length > 1
-    ? `<ul class="rail-sheets">${f.results.map((r) => `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${isIgnored(f.name, r.sheet) ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(r.sheet)}"><span class="name">${esc(r.sheet)}</span></a></li>`).join('')}</ul>`
+    ? `<ul class="rail-sheets">${f.results.map((r) => {
+      const off = isIgnored(f.name, r.sheet);
+      return `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${off ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(off ? `${r.sheet}: ignored, left out of Results and the download` : r.sheet)}">` +
+        `<span class="name">${esc(r.sheet)}</span><small>${r.records.length}</small>` +
+        `<span class="x" data-ignore="${esc(r.sheet)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and the download'}">${off ? '↺' : '×'}</span></a></li>`;
+    }).join('')}</ul>`
     : '';
   $('file-list').innerHTML = state.files.map((f, i) =>
     `<li><a href="#" data-file="${i}"${open(i) ? ' class="open"' : ''} title="${esc(f.name)}"><span class="name">${esc(f.name)}</span>${line(f)}</a>${sheets(f, i)}</li>`).join('');
@@ -44,6 +50,8 @@ $('file-list').onclick = (e) => {
   e.preventDefault();
   const i = +a.dataset.file;
   const f = state.files[i];
+  const x = e.target.closest('[data-ignore]');
+  if (x) return toggleIgnored(f.name, x.dataset.ignore);
   const sheet = a.dataset.sheet ?? f.results?.find((r) => !isIgnored(f.name, r.sheet))?.sheet;
   if (i === state.current && state.step === 'review' && sheet !== state.sheet) { remember(); return pickSheet(sheet); }
   openFile(i, sheet);
