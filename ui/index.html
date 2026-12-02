@@ -39,7 +39,7 @@
   <a href="#" id="rail-new" class="rail-new" title="Files and options for a new run">+ New run</a>
   <a href="#" id="rail-results" title="What the run did to every file: sheets, mapping, issues and rows left out">All results</a>
   <div id="rail-files" hidden>
-    <h4>Files <span id="file-count"></span></h4>
+    <h4>Files <span id="file-count"></span> <button type="button" id="clear-files" class="textlink small" title="Remove every file from this list">clear all</button></h4>
     <ul id="file-list"></ul>
   </div>
 </nav>
@@ -92,17 +92,28 @@
   <header class="file-head">
     <div><h2 id="file-title"></h2><p id="file-totals" class="muted small"></p></div>
     <span class="file-actions">
-      <button type="button" id="open-map" class="textlink" title="See and change which column fills each field">Mapping</button>
-      <button type="button" id="open-raw" class="textlink" title="The sheet as it is in the file; pick the header row here">Raw data</button>
-      <button type="button" id="run-checks" class="textlink" title="Look up NPIs in NPPES and addresses with the US Census geocoder again">Run checks</button>
+      <button type="button" id="open-fields" class="textlink" title="Every row with every field, as it will be exported">View fields</button>
+      <button type="button" id="run-checks" class="textlink" title="Look up NPIs in NPPES and addresses with the US Census geocoder again">Re-run checks</button>
       <button type="button" id="download" class="primary" title="One workbook: Summary, Mapping, Data, Issues and Left out, for every sheet not ignored">Download</button>
     </span>
   </header>
-  <!-- The file's sheets: click one to open it; × ignores it (left out of Results and the download), ↺ brings it back. -->
-  <nav class="tabs sheet-tabs" id="sheet-tabs" aria-label="Sheets" hidden></nav>
-  <!-- The open sheet's figures, what the checks looked up, and Graph | Table. -->
+  <!-- Data: the header row and the first rows as written. Mapping: only the fields still to map. Both short and fixed. -->
+  <div class="top-blocks">
+    <section class="block" id="data-block">
+      <h3>Data <span id="data-caption" class="muted normal small"></span>
+        <button type="button" id="open-raw" class="textlink small" title="Every row as written; click one to make it the header row">All rows</button></h3>
+      <div class="scroll peek"><table id="peek"></table></div>
+    </section>
+    <section class="block" id="map-block">
+      <h3><button type="button" id="open-map-head" class="head-link" title="See and change every field's column">Mapping</button> <span id="map-caption" class="muted normal small"></span>
+        <button type="button" id="open-map" class="textlink small" title="Every field and the column that fills it">All fields</button></h3>
+      <div class="scroll to-map"><table id="to-map"></table></div>
+    </section>
+  </div>
+  <!-- The network: what the checks looked up, the legend, and Graph | Table. -->
   <div class="sheet-bar">
-    <dl class="stats" id="sheet-stats"></dl>
+    <h3>Network</h3>
+    <span class="legend small" title="Plain values haven't been checked against a source. Click a suggestion to use it, + to add a missing value."><span class="v ok">confirmed</span> <span class="sugg">→ suggestion</span> <span class="add">+ missing</span> <span class="v fail">problem</span> <span>plain: not checked</span></span>
     <span id="check-note" class="muted small"></span> <span id="sources-off" class="small"></span>
     <span class="view-switch" id="review-view"><button data-review="graph" class="on">Graph</button><button data-review="table">Table</button></span>
   </div>
@@ -138,6 +149,14 @@
     <summary id="unmapped-title">Columns not mapped</summary>
     <div id="unmapped" class="colgroups"></div>
   </details>
+</dialog>
+
+<!-- Fields: every row with every field that has a value, as it will be exported; problems highlighted. -->
+<dialog id="fields-dialog" class="rm-dialog" aria-labelledby="fields-title">
+  <header class="dialog-bar"><b id="fields-title">Fields</b> <span id="fields-caption" class="muted small"></span>
+    <input type="search" id="fields-filter" placeholder="Filter" aria-label="Filter rows" spellcheck="false">
+    <form method="dialog" class="nav-right"><button>Close</button></form></header>
+  <div class="scroll" id="fields-wrap"><table id="fields"></table></div>
 </dialog>
 
 <!-- Raw data: the sheet as it is in the file. Click a row to make it the header row. -->
@@ -209,12 +228,12 @@
     <li>Values that can't be cleaned are kept as written and flagged.</li>
     <li>Click "edit" on an issue to type the right value for its rows.</li></ul></section>
   <section data-how="validate"><h3>Checks</h3><ul>
-    <li>Compares the roster with outside sources, as turned on under New run: NPIs are looked up in NPPES and addresses in the Census geocoder. <b>Run checks</b> on a file looks them up again.</li>
+    <li>Compares the roster with outside sources, as turned on under New run: NPIs are looked up in NPPES and addresses in the Census geocoder. <b>Re-run checks</b> on a file looks them up again.</li>
     <li>Census results are applied by default: city, state and ZIP, and a suite or building name moved to line 2. So are NPPES's legal name for a billing NPI (also when the roster has none) and, when the roster has none, the provider's primary taxonomy. Open "changes from …" on a card to see them; "undo" puts yours back.</li>
     <li>Other NPPES results are suggestions: accept one with "Use"; "undo" puts yours back.</li>
     <li>A provider NPI that NPPES lists under someone else drops the row. When NPPES has the provider under another NPI, "Use" puts it in and keeps the row.</li></ul></section>
   <section data-how="review"><h3>Review</h3><ul>
-    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), Mapping, Raw data, Run checks and Download, then the open sheet's figures. Its sheets are tabs: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and the download; ↺ brings it back.</li>
+    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Download, then the sheet's data, the fields still to map, and its network. Its sheets are listed under it in the sidebar: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and the download; ↺ brings it back.</li>
     <li>The graph shows which providers work at which locations and bill through which entities; the table lists each combination with its rows.</li>
     <li>Each card carries the checks: values are taken as confirmed unless marked: ⚠ a suggestion ("Use" accepts it), ✕ a failure, green a value filled in or changed on its own from NPPES or Census (hover to see the old value). Click an NPI to open it in the NPPES NPI Registry.</li>
     <li>Click a card to pin it and see its problems: "add" types a missing value, "edit address" opens every part of a practice or billing address to fix together (the new address is looked up again).</li>

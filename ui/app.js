@@ -17,6 +17,7 @@ import { renderMap } from './steps/map.js';
 import { applyFixes } from './steps/standardize.js';
 import { applyValidation, runChecks } from './steps/validate.js';
 import { renderReview } from './steps/review.js';
+import { renderFields } from './steps/fields.js';
 
 // ─── Sources: which lookups may send data out ───────────────
 export function setSource(kind, on) {
@@ -64,7 +65,7 @@ export function go(step) {
   $('rail-new').toggleAttribute('aria-current', step === 'upload');
   $('rail-results').toggleAttribute('aria-current', step === 'results');
   render();
-  // Lookups run the first time a sheet opens (answers the run already got are reused); "Run checks" repeats them.
+  // Lookups run the first time a sheet opens (answers the run already got are reused); "Re-run checks" repeats them.
   if (step === 'review' && !state.checked) { state.checked = true; runChecks(); }
 }
 $('rail-new').onclick = (e) => { e.preventDefault(); remember(); state.opening = null; closeFile(); go('upload'); };
@@ -296,6 +297,7 @@ export function render() {
   if (!state.result || state.step !== 'review') return;
   renderReview();
   if ($('map-dialog').open) renderMap();
+  if ($('fields-dialog').open) renderFields();
 }
 
 // A one-line notice above the view when the sheet likely needs a transform (several addresses per
@@ -336,21 +338,34 @@ async function droppedFiles(dt) {
   return files;
 }
 
-// New files replace the old ones, and run.
+// New files join the list (one dropped again replaces its old copy), and run; the rest keep their results.
 function addFiles(list) {
   const files = list.filter((f) => isRoster(f.name)).sort((a, b) => a.name.localeCompare(b.name));
   if (!files.length) {
     if (list.length) { $('drop-title').textContent = 'No roster files there'; $('drop-hint').textContent = 'xlsx, xls or csv'; }
     return;
   }
-  state.files = files.map((f) => ({ name: f.name, read: async () => readWorkbook(await f.arrayBuffer()), status: 'waiting' }));
-  runFiles({ open: true });
+  const names = new Set(files.map((f) => f.name));
+  for (const key of [...sheetMemo.keys()]) if (names.has(key.split('|')[0])) sheetMemo.delete(key);
+  state.files = [...state.files.filter((f) => !names.has(f.name)),
+    ...files.map((f) => ({ name: f.name, read: async () => readWorkbook(await f.arrayBuffer()), status: 'waiting' }))];
+  runFiles({ open: true, only: names });
 }
+
+// Clear all: no files, nothing open, back to New run.
+$('clear-files').onclick = () => {
+  state.runToken = {}; // stops a run in progress
+  state.files = [];
+  state.ignored = new Set();
+  sheetMemo.clear();
+  closeFile();
+  go('upload');
+};
 
 // No file open (Results shows them all; New run starts another).
 function closeFile() {
   Object.assign(state, { result: null, rows: [], name: '', sheet: '', current: -1 });
-  for (const d of ['map-dialog', 'raw-dialog']) $(d).close();
+  for (const d of ['map-dialog', 'raw-dialog', 'fields-dialog']) $(d).close();
   $('drop-title').textContent = 'Drop roster files or a folder';
   $('drop-hint').textContent = 'or click to browse · xlsx, xls, csv';
   document.title = 'Roster Mapper';
@@ -379,10 +394,15 @@ export async function openFile(i, sheet, headerRow) {
 // `sheet` and `headerRow` when given); the rest keep running behind it and wait in the rail. Once one
 // has opened, or the user has moved on (opened a file, Results, New run), nothing else opens.
 // Without `open` (Run again on Results) the run shows on Results.
-export async function runFiles({ open = false, sheet, headerRow } = {}) {
+// `only`: the names of the files to run (a drop); the others keep their results, but any a stopped run
+// left unfinished run again. Without it every file runs afresh.
+export async function runFiles({ open = false, sheet, headerRow, only } = {}) {
   const token = (state.runToken = {});
-  for (const f of state.files) Object.assign(f, { status: 'waiting', results: undefined, error: undefined });
-  sheetMemo.clear(); // a new run starts every sheet afresh
+  for (const f of state.files) {
+    if (only && !only.has(f.name) && f.status === 'done') continue;
+    Object.assign(f, { status: 'waiting', results: undefined, error: undefined });
+  }
+  if (!only) sheetMemo.clear(); // a new run starts every sheet afresh
   closeFile();
   if (!open) {
     go('results');
@@ -397,11 +417,13 @@ export async function runFiles({ open = false, sheet, headerRow } = {}) {
 const waiting = (token) => state.opening === token && state.current === -1 && state.step === 'upload';
 
 async function runAll(token, sheet, headerRow) {
-  for (const [i, f] of state.files.entries()) {
-    if (state.runToken !== token) return;
+  const todo = state.files.filter((f) => f.status === 'waiting');
+  for (const [k, f] of todo.entries()) {
+    const i = state.files.indexOf(f);
+    if (state.runToken !== token || i < 0) return;
     f.status = 'running';
     if (waiting(token)) {
-      const left = state.files.length - i - 1;
+      const left = todo.length - k - 1;
       $('drop-title').textContent = `Reading ${f.name}…`;
       $('drop-hint').textContent = left ? `then ${left} more` : '';
     }
