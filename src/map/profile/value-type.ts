@@ -14,6 +14,9 @@ export const TAXONOMY = /^\d{3}[0-9A-Z]{6}X$/i;
 /** DEA registration number: AB1234567. */
 export const DEA = /^[A-Z]{2}\d{7}$/i;
 
+/** A roster action's first word: add, term, change and their spellings (as action.ts reads them). */
+const ACTION_WORD = /^(add|adds|added|addition|new|term|terms|termed|terminat\w*|delet\w*|remov\w*|inactivat\w*|disenroll\w*|chang\w*|updat\w*|modif\w*)\b/i;
+
 const text = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim());
 
 // Luhn over "80840" + the first 9 digits (the CMS NPI check digit).
@@ -43,6 +46,8 @@ const TESTS = {
 	state: (v) => STATES.has(text(v).toUpperCase()),
 	gender: (v) => /^(m|f|male|female)$/i.test(text(v)),
 	boolean: (v) => /^(y|n|yes|no|true|false|x)$/i.test(text(v)),
+	// What a row asks for: "Add", "Term", "Change - new location". Whole first word, so "Address" isn't an add.
+	action: (v) => ACTION_WORD.test(text(v)),
 	email: (v) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(text(v)),
 	url: (v) => /^(https?:\/\/)?(www\.)?[a-z0-9\-]+(\.[a-z0-9\-]+)+(\/\S*)?$/i.test(text(v)),
 	dea: (v) => DEA.test(text(v)),

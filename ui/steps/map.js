@@ -14,7 +14,7 @@ const colBadge = (c) => `<span class="col">${c.letter}</span>` +
 // distinctive values. The column mapped now is always included.
 const PILL_MIN = 0.35; // shown as pills in a field's row
 const LIKELY_MIN = 0.2; // listed under "Likely" in the "any column" dropdown
-const DISTINCT = new Set(['npi', 'tin', 'taxonomy', 'dea', 'email', 'url']);
+const DISTINCT = new Set(['npi', 'tin', 'taxonomy', 'dea', 'email', 'url', 'action']);
 const valuesOnly = (k) => k.why[0]?.startsWith('values only');
 
 // [{ column, score, why, now (field it holds now) }], best first by baseline score.

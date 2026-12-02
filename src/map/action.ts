@@ -3,7 +3,8 @@
 // Each row's action, in order of precedence:
 //   1. the caller says so (`action` option)
 //   2. the row's value in an action column ("Action", "Request Type", …)
-//   3. TERM if the sheet name mentions a termination ("LOC TERM", "Terminations")
+//   3. TERM if the sheet name mentions a termination ("LOC TERM", "Terminations") and no other
+//      action ("ADD TERMS CHANGES" is a sheet for every kind)
 //   4. TERM if the file name does
 //   5. otherwise ADD
 // The sheet's action is its rows' action, or MIXED when they differ.
@@ -73,9 +74,14 @@ export function parseAction(value: Cell): Action | null {
 	return null;
 }
 
-/** Whether a sheet or file name marks a termination: "LOC TERM", "Q3_Terminations.xlsx". */
+/**
+ * Whether a sheet or file name marks a termination: "LOC TERM", "Q3_Terminations.xlsx". A name that
+ * lists other actions too ("ADD TERMS CHANGES") is a sheet for every kind of request: no.
+ */
 export function namesTermination(name: string): boolean {
-	return TERM_WORD.test(name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^A-Za-z0-9]+/g, ' '));
+	const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^A-Za-z0-9]+/g, ' ');
+	if (!TERM_WORD.test(words)) return false;
+	return !words.split(' ').some((w) => WORDS.some(([re, action]) => action !== 'TERM' && re.test(w)));
 }
 
 export function detectAction(input: ActionInput): DetectedAction {
