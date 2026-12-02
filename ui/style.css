@@ -284,13 +284,6 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm .addr-form { padding-top: 4px; }
 
 /* Download: what the workbook will hold, to confirm */
-#download-dialog { width: min(900px, 94vw); }
-#download-dialog h4 { margin: 14px 0 6px; font-size: 13px; }
-#download-dialog .scroll { max-height: 28vh; }
-#download-dialog td { white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
-#download-dialog td.num, #download-dialog th.num { text-align: right; font-variant-numeric: tabular-nums; }
-#download-dialog tr.off td { color: var(--muted); text-decoration: line-through; }
-#download-dialog tr.off td:first-child { text-decoration: none; }
 #send-confirm { white-space: nowrap; }
 #send-note { margin: 6px 0 0; text-align: right; }
 #send-note.bad { color: var(--bad); }
@@ -491,3 +484,19 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm #fields td.warn { color: var(--weak); background: var(--weak-soft); }
 .rm #fields td.ok { color: var(--mapped); }
 .rm #fields tr.dropped td:not(.rn) { text-decoration: line-through; opacity: .55; }
+
+/* Approved: a line per sheet, each file's contract ID and sender email beside its sheets; the first rows of the download. */
+.rm-rail h4 #rail-approved { float: right; display: inline; padding: 0; border: 0; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.rm-rail h4 #rail-approved[aria-current] { background: none; text-decoration: underline; }
+#step-approved h3 { margin: 18px 0 6px; font-size: 13px; }
+.approved-sheets td, .approved-preview td { white-space: nowrap; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.approved-sheets td.file { font-weight: 600; vertical-align: top; }
+.approved-sheets :is(td, th).num, .approved-preview :is(td, th).num { text-align: right; font-variant-numeric: tabular-nums; }
+.rm .approved-sheets input { font-size: 13px; padding: 3px 7px; width: 13rem; }
+#step-approved .scroll { max-height: 40vh; }
+
+/* A provider's name: each part typed over in place (click it). */
+.rm .name-part { all: unset; cursor: text; border-radius: 2px; }
+.rm .name-part:hover { box-shadow: 0 1px 0 currentColor; }
+.rm .card-title .sugg { font-weight: 400; }
+.rm .card-title input.fix { font: inherit; width: 9em; }

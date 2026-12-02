@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { automap, isDropped, nppesBillingChecks, nppesProviderChecks, reportTables, runSheets, STEPS, StoppedEarly, type CensusMatch, type LookupFns, type NppesRecord, type StepEvent } from '../src/index';
+import { automap, combinedTables, isDropped, nppesBillingChecks, nppesProviderChecks, reportTables, runSheets, STEPS, StoppedEarly, type CensusMatch, type LookupFns, type NppesRecord, type StepEvent } from '../src/index';
 import { readWorkbook } from '../src/workbook';
 import { mapFiles } from '../src/node';
 import { main, type Io } from '../src/cli/cli';
@@ -98,6 +98,21 @@ test('report tables: the workbook tabs', async () => {
 	assert.deepEqual(Object.keys(tables), ['Summary', 'Mapping', 'Data', 'Issues', 'Left out']);
 	assert.equal(tables.Data.length, 1 + 4); // header + rows moved forward
 	assert.equal(tables['Left out'].length, 1 + 3);
+});
+
+test('combined tables: several files in one workbook, each row traced to its file and line', async () => {
+	const a = await runSheets('a.csv', sheets());
+	const b = (await runSheets('b.csv', sheets())).map((r) => ({ ...r, records: r.records.map((x) => ({ ...x, values: { ...x.values, 'network.contract_id': 'C-9' } })) }));
+	const t = combinedTables([{ file: 'a.csv', results: a }, { file: 'b.csv', results: b }]);
+	const head = t.Data[0]!;
+	assert.equal(t.Data.length, 1 + 8);
+	assert.ok(head.indexOf('row') > head.indexOf('file.category'), 'row follows the file fields');
+	// A contract ID typed for one file only is still a column; the other file's rows leave it blank.
+	const contract = head.indexOf('network.contract_id');
+	assert.ok(contract > 0);
+	assert.deepEqual([...new Set(t.Data.slice(1).map((r) => `${r[head.indexOf('file.name')]}:${r[contract]}`))], ['a.csv:', 'b.csv:C-9']);
+	assert.equal(t.Mapping[0]![0], 'File');
+	assert.ok(t.Summary.some((r) => r[0] === 'Contract ID' && r[1] === 'C-9'));
 });
 
 test('standardize: allowed values are kept as written, for fields with a fixed list only', () => {

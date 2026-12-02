@@ -61,6 +61,33 @@ export function reportTables(file: string, results: readonly SheetResult[], { ke
 	};
 }
 
+/** One file's sheets, as approved for a combined workbook. */
+export interface FileResults {
+	file: string;
+	results: readonly SheetResult[];
+}
+
+/**
+ * The report for sheets from several files, as one workbook: the same tabs as reportTables, each
+ * row telling its file. Summary has a block per file (its contract ID and sender email when its rows
+ * carry one); Mapping and Issues a File column; Data and Left out carry `file.name` on every row already.
+ */
+export function combinedTables(files: readonly FileResults[], { keepDropped = false, notes = {} }: ReportOptions = {}): ReportTables {
+	const all = files.flatMap((f) => f.results.flatMap((r) => r.records));
+	const withFile = (file: string, table: Table, head: boolean): Table => [...(head ? [['File', ...(table[0] ?? [])]] : []), ...table.slice(1).map((row) => [file, ...row])];
+	const inputs = (f: FileResults): Table => {
+		const first = f.results[0]?.records[0]?.values ?? {};
+		return ([['Contract ID', 'network.contract_id'], ['Sender email', 'network.sender_email']] as const).filter(([, id]) => first[id]).map(([label, id]) => [label, first[id] ?? '']);
+	};
+	return {
+		Summary: [['Files', files.length], ...Object.entries(notes), ...files.flatMap((f) => [[], ['File', f.file], ...inputs(f), ...f.results.flatMap(summaryRows)])],
+		Mapping: files.flatMap((f, k) => withFile(f.file, mappingRows(f.results), k === 0)),
+		Data: recordRows(keepDropped ? all : all.filter((r) => !isDropped(r))),
+		Issues: files.flatMap((f, k) => withFile(f.file, issueRows(f.results.flatMap((r) => r.records)), k === 0)),
+		'Left out': leftOutRows(all),
+	};
+}
+
 function summaryRows(r: SheetResult): Table {
 	const c = counts(r.records);
 	return [

@@ -40,4 +40,4 @@ export { groupEntities, type Entities, type Entity, type EntityKind } from './re
 
 // 6 Export
 export { leftOutRows, outputFields, outputOrder, recordRows, toCsv, toIssuesCsv } from './export/csv';
-export { batchRows, counts, hasProblem, ISSUE_KIND, issueRows, mappingRows, reportTables, sheetEntry, who, type BatchEntry, type ReportOptions, type ReportTables, type SheetResult, type Table } from './export/tables';
+export { batchRows, combinedTables, counts, hasProblem, ISSUE_KIND, issueRows, mappingRows, reportTables, sheetEntry, who, type BatchEntry, type FileResults, type ReportOptions, type ReportTables, type SheetResult, type Table } from './export/tables';

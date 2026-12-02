@@ -1,14 +1,15 @@
-import { $, XLSX, download, esc, plural, specOf } from '../lib.js';
-import { counts, isDropped, outputName, toReport } from '../rostermapper.js';
-import { saveAllowed, state, withInputs } from '../state.js';
-import { checkedWith, host, openMap, pickSheet, remember, run, sheetMemo } from '../app.js';
-import { isIgnored, toggleIgnored } from '../results.js';
+import { $, esc, plural, specOf } from '../lib.js';
+import { counts, isDropped } from '../rostermapper.js';
+import { isApproved, saveAllowed, state } from '../state.js';
+import { go, openMap, run, sheetMemo } from '../app.js';
+import { isIgnored } from '../results.js';
 import { editControl, entityCard, networkMeta, networkOf, onCardClick, renderChecksBar, runChecks } from './validate.js';
 import { renderPeek, renderToMap } from './top.js';
+import { approveOpen } from '../approved.js';
 // ─── Review: a file's one page ──────────────────────────────
 // Its sheets along the top; providers, locations and billing as a graph or a table, each card carrying
 // its checks (✓, problems highlighted, "Use"); every issue below with its fix; Mapping and Raw data as
-// dialogs; Download for the whole file.
+// dialogs; Approve for the sheet open (see approved.js).
 export const KIND_LABEL = { missing: 'missing', format: 'invalid', invalid: 'per source', warning: 'check', default: 'note' };
 const NONE = { provider: 'No provider', practice: 'No practice location', billing: 'No billing' };
 
@@ -33,108 +34,16 @@ const sheetResult = (name) => (name === state.sheet ? state.result : sheetMemo.g
 // The file's name and totals across its sheets not ignored.
 function renderHead() {
   $('file-title').textContent = state.name;
+  // Approve moves the sheet open to Approved; on a sheet already there (opened from Results or Approved) it sends it back.
+  const done = isApproved(state.name, state.sheet);
+  $('approve').textContent = done ? 'Approved ✓' : state.sheets.length > 1 ? 'Approve sheet' : 'Approve';
+  $('approve').classList.toggle('primary', !done);
+  $('approve').title = done ? 'Approved. Click to move it back to the files to review' : `Move ${state.sheets.length > 1 ? 'this sheet' : 'this file'}'s rows to Approved and open the next to review`;
   const kept = state.sheets.filter(({ name }) => !isIgnored(state.name, name));
   const all = counts(kept.flatMap(({ name }) => sheetResult(name)?.records ?? []));
   $('file-totals').textContent = [state.sheets.length > 1 && `${plural(kept.length, 'sheet')}${kept.length < state.sheets.length ? ` of ${state.sheets.length}` : ''}`,
     plural(all.rows, 'row'), `${all.movedForward} moved forward`, `${all.leftOut} left out`, `${plural(all.withIssues, 'row')} with issues`].filter(Boolean).join(' · ');
 }
-
-// Download: a dialog first, with the workbook's sheets (untick one to leave it out, as × on the sheet in
-// the sidebar does) and its first rows, then one workbook for the file: every sheet kept, each as it was left here.
-const PREVIEW_ROWS = 12;
-function downloadResults() {
-  remember();
-  const f = state.files[state.current];
-  return state.sheets.map(({ name }) => ({ name, result: sheetMemo.get(`${state.name}|${name}`)?.result ?? f?.results?.find((r) => r.sheet === name), on: !isIgnored(state.name, name) }));
-}
-const downloadName = (results) => results.length === 1 ? outputName(results[0].file, 'xlsx') : `RM_${state.name.replace(/\.[^.]+$/, '').replace(/\s+/g, '') || 'roster'}.xlsx`;
-
-function renderDownload() {
-  const sheets = downloadResults();
-  const kept = sheets.filter((s) => s.on && s.result?.records.length).map((s) => s.result);
-  const num = (n, cls = '') => `<td class="num${cls ? ` ${cls}` : ''}">${n}</td>`;
-  $('download-name').textContent = kept.length ? downloadName(kept) : '';
-  $('download-sheets').innerHTML = '<tr><th></th><th>Sheet</th><th>Action</th><th class="num">Rows</th><th class="num">Moved forward</th><th class="num">Left out</th><th class="num">With issues</th></tr>' +
-    sheets.map(({ name, result, on }) => {
-      const c = result ? counts(result.records) : null;
-      return `<tr class="${on ? '' : 'off'}"><td><input type="checkbox" data-include="${esc(name)}"${on ? ' checked' : ''} aria-label="Include ${esc(name)}"${state.sheets.length < 2 ? ' disabled' : ''}></td><td>${esc(name)}</td><td>${esc(result?.action.action ?? '')}</td>` +
-        (c ? num(c.rows) + num(c.movedForward) + num(c.leftOut, c.leftOut ? 'bad' : '') + num(c.withIssues) : '<td colspan="4" class="muted">not run</td>') + '</tr>';
-    }).join('');
-  // The first rows moving forward, a few telling columns: who, where, billed through whom.
-  const rows = kept.flatMap((r) => r.records.filter((x) => !isDropped(x)).map((x) => ({ sheet: r.sheet, x })));
-  const v = (x, f) => x.values[f] ?? '';
-  const cols = [['Sheet', (r) => r.sheet], ['Row', (r) => r.x.row], ['Action', (r) => v(r.x, 'network.action_type')],
-    ['Provider', (r) => [v(r.x, 'provider.last_name'), v(r.x, 'provider.first_name')].filter(Boolean).join(', ')], ['NPI', (r) => v(r.x, 'provider.npi')],
-    ['Location', (r) => [v(r.x, 'practice.address_1'), v(r.x, 'practice.city'), v(r.x, 'practice.state')].filter(Boolean).join(', ')],
-    ['Billing', (r) => v(r.x, 'billing.legal_name') || v(r.x, 'billing.tax_id')], ['Issues', (r) => r.x.issues.length || '']];
-  $('download-count').textContent = rows.length > PREVIEW_ROWS ? `first ${PREVIEW_ROWS} of ${rows.length} rows` : plural(rows.length, 'row');
-  $('download-preview').innerHTML = `<tr>${cols.map(([h]) => `<th>${h}</th>`).join('')}</tr>` +
-    rows.slice(0, PREVIEW_ROWS).map((r) => `<tr>${cols.map(([, get]) => `<td>${esc(get(r))}</td>`).join('')}</tr>`).join('') ||
-    `<tr><td colspan="${cols.length}" class="muted">No rows move forward.</td></tr>`;
-  const left = kept.reduce((n, r) => n + r.records.filter(isDropped).length, 0);
-  $('download-note').textContent = `Summary, Mapping, Data, Issues and Left out tabs${left ? ` · ${plural(left, 'row')} on Left out, with why` : ''}`;
-  $('download-confirm').disabled = !kept.length;
-  // A host that takes the result itself (session.send) gets its button next to Download, as the main one.
-  $('send-confirm').hidden = !state.send;
-  $('send-confirm').textContent = state.send?.label ?? '';
-  $('send-confirm').disabled = !kept.length;
-  $('download-confirm').classList.toggle('primary', !state.send);
-  $('send-note').hidden = true;
-}
-$('download').onclick = () => { renderDownload(); $('download-dialog').showModal(); };
-$('download-dialog').onclick = (e) => { if (e.target === $('download-dialog')) $('download-dialog').close(); };
-$('download-sheets').onchange = (e) => {
-  const box = e.target.closest('[data-include]');
-  if (box) { toggleIgnored(state.name, box.dataset.include); renderDownload(); }
-};
-$('download-confirm').onclick = () => {
-  const kept = downloadResults().filter((s) => s.on && s.result?.records.length).map((s) => s.result);
-  if (!kept.length) return;
-  download(toReport(state.name, withInputs(kept), { notes: { Checked: checkedWith() } }), XLSX, downloadName(kept));
-  $('download-dialog').close();
-};
-
-// What a host gets from Send: the file, and per sheet kept what Download's workbook holds as data. Records
-// are every row, left-out ones included (each with the issues that dropped it), so the host can account for
-// every line the sender sent. The host answers { message?, open? }: open is a URL to go to next.
-export function sendBody(name, results) {
-  return {
-    name,
-    checked: checkedWith(),
-    sheets: results.map((r) => ({
-      sheet: r.sheet,
-      headerRow: r.headerRow + 1,
-      action: r.action.action,
-      category: r.category.category,
-      mapping: Object.fromEntries(Object.entries(r.mapping).map(([field, a]) => [field, r.columns.find((c) => c.index === a.column)?.header ?? ''])),
-      counts: counts(r.records),
-      records: r.records,
-    })),
-  };
-}
-$('send-confirm').onclick = async () => {
-  const kept = downloadResults().filter((s) => s.on && s.result?.records.length).map((s) => s.result);
-  if (!kept.length || !state.send) return;
-  const button = $('send-confirm');
-  const note = (text, bad) => { $('send-note').hidden = false; $('send-note').textContent = text; $('send-note').classList.toggle('bad', !!bad); };
-  button.disabled = true;
-  note('Sending…');
-  try {
-    const res = await fetch(host('send'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sendBody(state.name, withInputs(kept))) });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(out.error || out.message || `${res.status} ${res.statusText}`);
-    note(out.message || 'Sent.');
-    if (out.open) {
-      // Framed by the host (the portal) the next page replaces the frame's parent; alone, this page.
-      try { (window.top ?? window).location.assign(out.open); } catch { location.assign(out.open); }
-    }
-  } catch (e) {
-    note(`Not sent: ${e.message}`, true);
-  } finally {
-    button.disabled = false;
-  }
-};
-
 
 // Issues grouped by entity: the same issue on the same provider, location or billing entity shows
 // once, with its rows, and one fix for all of them: a missing value → its field on Map; a value
@@ -455,3 +364,9 @@ function drawLinks() {
 
 
 new ResizeObserver(() => state.result && state.step === 'review' && drawLinks()).observe($('graph'));
+
+$('approve').onclick = () => {
+  if (!isApproved(state.name, state.sheet)) return approveOpen();
+  state.approved.delete(`${state.name}|${state.sheet}`);
+  go('review');
+};

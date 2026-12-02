@@ -4,7 +4,8 @@ import { isDropped, type RosterRecord } from '../standardize/records';
 import { schema } from '../schema/schema.generated';
 
 /**
- * Records as CSV (RFC 4180): the `file.*` fields (name, sheet, action, category), one column per
+ * Records as CSV (RFC 4180): the `file.*` fields (name, sheet, action, category), `row` (the line in
+ * the sheet, so each record traces back to the roster as sent), one column per
  * field id with the network fields (action, effective date, …) first, then `issues` joined with
  * "; ". Records from several sheets can be passed together; `file.sheet` tells them apart. Pass
  * `fields` to fix the columns; defaults to outputFields(records).
@@ -14,8 +15,10 @@ export const toCsv = (records: readonly RosterRecord[], fields?: readonly string
 /** The rows toCsv writes, header first. */
 export function recordRows(records: readonly RosterRecord[], fields?: readonly string[]): string[][] {
 	const columns = fields ?? outputFields(records);
-	const lines = [[...columns, 'issues']];
-	for (const r of records) lines.push([...columns.map((c) => r.values[c] ?? ''), r.issues.map((i) => `${i.field}: ${i.message}`).join('; ')]);
+	const file = columns.filter(isFileField);
+	const rest = columns.filter((c) => !isFileField(c));
+	const lines = [[...file, 'row', ...rest, 'issues']];
+	for (const r of records) lines.push([...file.map((c) => r.values[c] ?? ''), String(r.row), ...rest.map((c) => r.values[c] ?? ''), r.issues.map((i) => `${i.field}: ${i.message}`).join('; ')]);
 	return lines;
 }
 
@@ -50,9 +53,13 @@ const csvText = (lines: readonly string[][]) => lines.map((line) => line.map(quo
 // record has a value for them. Every other field is always a column, empty or not.
 const HIDDEN = new Set(fieldList(schema).filter(({ spec }) => spec.hidden).map(({ id }) => id));
 
-/** The output's field columns, in output order: the first record's fields (the built-in schema's when there are none), minus hidden fields no record fills. */
+/**
+ * The output's field columns, in output order: every record's fields (the built-in schema's when there
+ * are none), minus hidden fields no record fills. Every record's, not the first's: records from several
+ * files can differ (a contract ID typed for one file only).
+ */
 export function outputFields(records: readonly RosterRecord[]): string[] {
-	const all = records[0] ? Object.keys(records[0].values) : [...FILE_FIELDS.map((f) => f.id), ...fieldList(schema).map((f) => f.id)];
+	const all = records.length ? [...new Set(records.flatMap((r) => Object.keys(r.values)))] : [...FILE_FIELDS.map((f) => f.id), ...fieldList(schema).map((f) => f.id)];
 	return outputOrder(all).filter((f) => !HIDDEN.has(f) || records.some((r) => r.values[f]));
 }
 

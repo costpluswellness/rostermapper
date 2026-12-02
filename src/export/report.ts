@@ -2,12 +2,15 @@
 // CLI name them, the batch summary, and a zip of several. Kept out of the core: it depends on SheetJS.
 import { CFB, utils, write, type WorkSheet } from 'xlsx';
 import { outputName } from '../map/file';
-import { batchRows, reportTables, type BatchEntry, type ReportOptions, type SheetResult, type Table } from './tables';
+import { batchRows, combinedTables, reportTables, type BatchEntry, type FileResults, type ReportOptions, type SheetResult, type Table } from './tables';
 
 /** The whole result for a file's sheets as one workbook (Summary, Mapping, Data, Issues, Left out tabs). Returns the .xlsx bytes. */
 export function toReport(file: string, results: readonly SheetResult[], options: ReportOptions = {}): Uint8Array {
 	return book(Object.entries(reportTables(file, results, options)));
 }
+
+/** Sheets from several files as one workbook: the same tabs, each row telling its file (combinedTables). */
+export const toCombinedReport = (files: readonly FileResults[], options: ReportOptions = {}): Uint8Array => book(Object.entries(combinedTables(files, options)));
 
 /** The batch's summary workbook: one line per sheet written, or per file that failed, and why. */
 export const toBatchSummary = (entries: readonly BatchEntry[]): Uint8Array => book([['Files', batchRows(entries)]]);

@@ -39,8 +39,13 @@
   <a href="#" id="rail-new" class="rail-new" title="Files and options for a new run">+ New run</a>
   <a href="#" id="rail-results" title="What the run did to every file: sheets, mapping, issues and rows left out">All results</a>
   <div id="rail-files" hidden>
-    <h4>Files <span id="file-count"></span> <button type="button" id="clear-files" class="textlink small" title="Remove every file from this list">clear all</button></h4>
+    <h4>To review <span id="file-count"></span> <button type="button" id="clear-files" class="textlink small" title="Remove every file from this list">clear all</button></h4>
     <ul id="file-list"></ul>
+  </div>
+  <!-- Approved: the files and sheets ready to download, apart from those still to review. -->
+  <div id="rail-approved-files" hidden>
+    <h4>Approved <span id="approved-count"></span> <a href="#" id="rail-approved" class="textlink small" title="Each file's contract ID and sender email, the rows, and one download for all of it">download</a></h4>
+    <ul id="approved-list"></ul>
   </div>
 </nav>
 
@@ -77,24 +82,20 @@
 <section class="step" id="step-results" hidden>
   <p class="results-bar"><span id="results-summary"></span>
     <span class="nav-right"><button type="button" id="rerun" class="textlink" title="Run every file again with the options under New run">Run again</button>
-    <span class="export-inputs">
-      <label><span>Contract ID</span> <input type="text" data-input="network.contract_id" placeholder="optional" aria-label="Contract ID, written into every row" title="Written into every row of the downloads" autocomplete="off" spellcheck="false"></label>
-      <label><span>Sender email</span> <input type="email" data-input="network.sender_email" placeholder="optional" aria-label="Sender email, written into every row" title="Who sent the roster; written into every row of the downloads" autocomplete="off" spellcheck="false"></label>
-    </span>
-    <button type="button" id="download-all" class="primary" title="One workbook per sheet (Summary, Mapping, Data, Issues, Left out), in a zip with summary.xlsx when there are several">Download all</button></span></p>
+    <button type="button" id="approve-all" class="primary" title="Approve every sheet still to review (ignored ones stay out)">Approve all</button></span></p>
   <p class="results-bar"><span class="view-switch" id="results-tabs"></span>
     <input type="search" id="results-filter" placeholder="Filter" aria-label="Filter rows" spellcheck="false"></p>
   <div class="scroll tall"><table id="results" class="results"></table></div>
 </section>
 
 <section class="step" id="step-review" hidden>
-  <!-- The file: its name and totals (sheets not ignored), its actions, Download. -->
+  <!-- The file: its name and totals (sheets not ignored), its actions, Approve (this sheet). -->
   <header class="file-head">
     <div><h2 id="file-title"></h2><p id="file-totals" class="muted small"></p></div>
     <span class="file-actions">
       <button type="button" id="open-fields" class="textlink" title="Every row with every field, as it will be exported">View fields</button>
       <button type="button" id="run-checks" class="textlink" title="Look up NPIs in NPPES and addresses with the US Census geocoder again">Re-run checks</button>
-      <button type="button" id="download" class="primary" title="One workbook: Summary, Mapping, Data, Issues and Left out, for every sheet not ignored">Download</button>
+      <button type="button" id="approve" class="primary"></button>
     </span>
   </header>
   <!-- Data: the header row and the first rows as written. Mapping: only the fields still to map. Both short and fixed. -->
@@ -127,6 +128,22 @@
   <h3 class="issues-head">Issues <span id="issue-count" class="muted normal"></span> <span id="bulk"></span></h3>
   <p id="allowed" class="small" hidden></p>
   <div class="scroll short tall"><table id="issues"></table></div>
+</section>
+
+<section class="step" id="step-approved" hidden>
+  <!-- Every sheet approved, by file: contract ID and sender email per file, the first rows, one download. -->
+  <header class="file-head">
+    <div><h2>Approved</h2><p id="approved-totals" class="muted small"></p></div>
+    <span class="file-actions"><span id="send-note" class="small" hidden></span>
+      <button type="button" id="send-approved" hidden></button>
+      <button type="button" id="download-approved" class="primary" title="One workbook for every sheet here: Summary, Mapping, Data, Issues and Left out. Each row carries its file, sheet and line.">Download</button></span>
+  </header>
+  <p id="approved-empty" class="muted" title="On a file's Review, Approve moves the sheet open here">Nothing approved yet.</p>
+  <div id="approved-body" hidden>
+    <div class="scroll"><table id="approved-sheets" class="approved-sheets"></table></div>
+    <h3>Data <span id="approved-rows" class="muted normal small"></span> <span id="download-name" class="muted normal small"></span></h3>
+    <div class="scroll"><table id="approved-preview" class="approved-preview"></table></div>
+  </div>
 </section>
 
 </div>
@@ -167,23 +184,6 @@
   <div id="raw-wrap" class="scroll"><table id="raw"></table></div>
 </dialog>
 
-<!-- Download: the workbook's sheets (untick one to leave it out) and its first rows, to confirm. -->
-<dialog id="download-dialog" class="rm-dialog" aria-labelledby="download-title">
-  <header class="dialog-bar"><b id="download-title">Download</b> <span id="download-name" class="muted small"></span>
-    <form method="dialog" class="nav-right"><button>Cancel</button></form></header>
-  <div class="scroll"><table id="download-sheets"></table></div>
-  <h4>Data <span id="download-count" class="muted normal"></span></h4>
-  <div class="scroll"><table id="download-preview"></table></div>
-  <p class="dialog-foot"><span id="download-note" class="muted small"></span>
-    <span class="export-inputs">
-      <label><span>Contract ID</span> <input type="text" data-input="network.contract_id" placeholder="optional" aria-label="Contract ID, written into every row" title="Written into every row of the download" autocomplete="off" spellcheck="false"></label>
-      <label><span>Sender email</span> <input type="email" data-input="network.sender_email" placeholder="optional" aria-label="Sender email, written into every row" title="Who sent the roster; written into every row of the download" autocomplete="off" spellcheck="false"></label>
-    </span>
-    <button type="button" id="download-confirm" class="primary">Download</button>
-    <button type="button" id="send-confirm" class="primary" hidden></button></p>
-  <p id="send-note" class="small" hidden></p>
-</dialog>
-
 <!-- How it works: one dialog for every step; the current step's section is marked. -->
 <dialog id="how-dialog">
   <h2>How Roster Mapper works</h2>
@@ -193,10 +193,14 @@
     <li>The header row is found automatically. To change it, open <b>Raw data</b> on a file and click another row.</li>
     <li>The action (ADD, UPDATE or TERM) comes from an action column, then the sheet name, then the file name. Set it under the drop to override that.</li>
     <li><b>Look up</b>: what leaves this browser. NPPES gets each NPI, the Census geocoder each practice and billing address.</li>
-    <li>A default effective date (or any value for every row) is set on a file's <b>Mapping</b>: "…" on the field. A contract ID and the sender's email are asked for at <b>Download</b>.</li></ul></section>
+    <li>A default effective date (or any value for every row) is set on a file's <b>Mapping</b>: "…" on the field. A contract ID and the sender's email are typed per file on <b>Approved</b>.</li></ul></section>
   <section data-how="results"><h3>Results</h3><ul>
     <li>The same tables as the workbook the command line writes: each sheet's counts, the mapping (each column, its field and why), every issue, and every row left out and why.</li>
-    <li>Download a workbook per sheet (Summary, Mapping, Data, Issues and Left out tabs), or all of them in a zip with <code>summary.xlsx</code>.</li></ul></section>
+    <li><b>Approve all</b> moves every sheet still to review to Approved at once.</li></ul></section>
+  <section data-how="approved"><h3>Approved</h3><ul>
+    <li>On a file's Review, <b>Approve</b> moves the sheet open here and opens the next one to review. <b>send back</b> returns it.</li>
+    <li>Type each file's contract ID and sender email; they're written into its rows.</li>
+    <li><b>Download</b>: one workbook for everything approved (Summary, Mapping, Data, Issues and Left out tabs). Every row carries its file, sheet, action, category and line in the roster.</li></ul></section>
   <section data-how="transform"><h3>AI transform <span class="rm-soon">soon</span></h3><ul>
     <li>Some rosters don't fit one row per provider and location. AI can detect and make these transformations. Example transformations:
       <ul>
@@ -233,7 +237,7 @@
     <li>Other NPPES results are suggestions: accept one with "Use"; "undo" puts yours back.</li>
     <li>A provider NPI that NPPES lists under someone else drops the row. When NPPES has the provider under another NPI, "Use" puts it in and keeps the row.</li></ul></section>
   <section data-how="review"><h3>Review</h3><ul>
-    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Download, then the sheet's data, the fields still to map, and its network. Its sheets are listed under it in the sidebar: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and the download; ↺ brings it back.</li>
+    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Approve (moves the sheet open to Approved, then opens the next to review), then the sheet's data, the fields still to map, and its network. Its sheets are listed under it in the sidebar: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and Approved; ↺ brings it back.</li>
     <li>The graph shows which providers work at which locations and bill through which entities; the table lists each combination with its rows.</li>
     <li>Each card carries the checks: values are taken as confirmed unless marked: ⚠ a suggestion ("Use" accepts it), ✕ a failure, green a value filled in or changed on its own from NPPES or Census (hover to see the old value). Click an NPI to open it in the NPPES NPI Registry.</li>
     <li>Click a card to pin it and see its problems: "add" types a missing value, "edit address" opens every part of a practice or billing address to fix together (the new address is looked up again).</li>

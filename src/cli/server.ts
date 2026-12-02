@@ -32,7 +32,7 @@ export interface Session {
 	/** --allow: enum field id → values kept as written. */
 	allowed?: Readonly<Record<string, readonly string[]>> | undefined;
 	/** A host that takes the result itself: Download gets a second button with this label, which POSTs the
-	 *  result to the host's `send` route (see ui/steps/review.js, sendBody). The CLI never sets it. */
+	 *  result to the host's `send` route (see ui/approved.js, sendBody). The CLI never sets it. */
 	send?: { label: string } | undefined;
 	/** Sample rosters a host offers under the drop: each links to `?sample=<file>`, which the host's `file`
 	 *  route answers with that roster (the public demo does). The CLI never sets it. */
