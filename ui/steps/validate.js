@@ -242,14 +242,48 @@ function addressVerdict(kind, entity, values, byField) {
 }
 
 // A name is one lookup too: NPPES compares first and last name with the NPI's. One verdict for the
-// whole name: one ✓ when NPPES agrees, amber (hover for why) when it doesn't, plain when not looked up.
+// whole name: ✓ when NPPES agrees; amber (hover for why) when it doesn't, with NPPES's name as one
+// chip when it has one ("Smith (2)" → Smith); ↺ puts back the name as sent. Each part is typed over
+// in place: click it. The degree keeps its own chip: the roster's is kept unless that one is used.
+const NAME_PARTS = new Set(['provider.first_name', 'provider.middle_name', 'provider.last_name']);
 function nameHtml(parts, ctx) {
-  const checks = parts.map((p) => ctx.byField.get(p.f)?.check).filter(Boolean).filter((c) => c.source === 'NPPES');
-  const html = lineHtml('provider', parts, { ...ctx, byField: new Map(), marks: new Map() });
-  if (!html || !checks.length) return html;
-  const off = checks.filter((c) => problem(c.status));
-  if (off.length) return `<span class="v suggest" title="${esc(off.map((c) => c.detail).join('\n'))}">${html}</span>`;
-  return `<span title="${esc(checks[0].detail)}">${html}</span><span class="tick">✓</span>`;
+  const key = ctx.rows.join(',');
+  const items = parts.filter((p) => NAME_PARTS.has(p.f)).map((p) => ctx.byField.get(p.f)).filter((i) => i && (i.acc ?? i.check)?.source === 'NPPES');
+  const part = (p) => {
+    const v = ctx.values[p.f];
+    if (!NAME_PARTS.has(p.f)) {
+      // The degree: plain unless NPPES's credential is offered or was used.
+      const i = ctx.byField.get(p.f);
+      const own = i && (i.acc || (i.check.suggestion !== undefined && problem(i.check.status)));
+      return own ? fieldHtml('provider', p.f, v, i, null, ctx.rows, false) : esc(v);
+    }
+    if (state.editing === `${p.f}|${key}`) return editControl(p.f, ctx.rows, v);
+    return v ? `<button class="name-part" data-edit="${esc(`${p.f}|${key}`)}" title="${esc(`${LABEL(p.f)}: click to change`)}">${esc(v)}</button>` : '';
+  };
+  let name = '', degree = '';
+  for (const p of parts) {
+    const h = part(p);
+    if (!h) continue;
+    if (NAME_PARTS.has(p.f)) name += (name ? p.sep : '') + h;
+    else degree += (name || degree ? p.sep : '') + h;
+  }
+  if (!name) return degree;
+  const pending = items.filter((i) => !i.acc && i.check.suggestion !== undefined && problem(i.check.status));
+  const off = items.filter((i) => !i.acc && problem(i.check.status));
+  if (pending.length) {
+    const theirs = { ...ctx.values };
+    for (const i of pending) theirs[i.f] = i.check.suggestion;
+    const text = parts.filter((p) => NAME_PARTS.has(p.f)).map((p) => theirs[p.f]).filter(Boolean).join(' ');
+    const many = pending.map((i) => ({ f: i.f, value: i.check.suggestion, also: {}, source: 'NPPES' }));
+    return `<span class="v suggest" title="${esc(off.map((i) => i.check.detail).join('\n'))}">${name}</span>` +
+      ` <button class="sugg" data-use-many="${esc(JSON.stringify(many))}" data-rows="${key}" title="${esc(`Use NPPES's name\n${pending.map((i) => i.check.detail).join('\n')}`)}">→ ${esc(text)}</button>${degree}`;
+  }
+  if (off.length) return `<span class="v suggest" title="${esc(off.map((i) => i.check.detail).join('\n'))}">${name}</span>${degree}`;
+  if (!items.length) return name + degree;
+  const changed = items.filter((i) => i.acc);
+  const undo = changed.length ? `<button class="undo" data-undo="${changed.map((i) => i.f).join(',')}" data-rows="${key}" title="${esc(`Put back the name as sent\n${changed.map((i) => `${LABEL(i.f)}: ${changeText(i)}`).join('\n')}`)}">↺</button>` : '';
+  const tip = changed.length ? `Accepted from NPPES:\n${changed.map((i) => `${LABEL(i.f)}: ${changeText(i)}`).join('\n')}` : (items[0].check?.detail ?? '');
+  return `<span title="${esc(tip)}">${name}${degree}</span><span class="tick">✓</span>${undo}`;
 }
 
 /**

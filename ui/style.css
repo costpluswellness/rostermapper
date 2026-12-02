@@ -492,3 +492,8 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm .approved-sheets input { font-size: 13px; padding: 3px 7px; width: 13rem; }
 #step-approved .scroll { max-height: 40vh; }
 
+/* A provider's name: each part typed over in place (click it). */
+.rm .name-part { all: unset; cursor: text; border-radius: 2px; }
+.rm .name-part:hover { box-shadow: 0 1px 0 currentColor; }
+.rm .card-title .sugg { font-weight: 400; }
+.rm .card-title input.fix { font: inherit; width: 9em; }
