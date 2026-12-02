@@ -38,10 +38,14 @@
 <nav class="rm-rail" aria-label="Files">
   <a href="#" id="rail-new" class="rail-new" title="Files and options for a new run">+ New run</a>
   <a href="#" id="rail-results" title="What the run did to every file: sheets, mapping, issues and rows left out">All results</a>
-  <a href="#" id="rail-approved" title="Sheets approved, from every file: their rows, each file's contract ID and sender email, one download"><span class="name">Approved <span id="approved-count" class="count"></span></span></a>
   <div id="rail-files" hidden>
     <h4>To review <span id="file-count"></span> <button type="button" id="clear-files" class="textlink small" title="Remove every file from this list">clear all</button></h4>
     <ul id="file-list"></ul>
+  </div>
+  <!-- Approved: the files and sheets ready to download, apart from those still to review. -->
+  <div id="rail-approved-files" hidden>
+    <h4>Approved <span id="approved-count"></span> <a href="#" id="rail-approved" class="textlink small" title="Each file's contract ID and sender email, the rows, and one download for all of it">download</a></h4>
+    <ul id="approved-list"></ul>
   </div>
 </nav>
 

@@ -484,7 +484,8 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm #fields tr.dropped td:not(.rn) { text-decoration: line-through; opacity: .55; }
 
 /* Approved: a line per sheet, each file's contract ID and sender email beside its sheets; the first rows of the download. */
-.rm-rail #rail-approved .count { margin-left: 4px; font-size: 11.5px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rm-rail h4 #rail-approved { float: right; display: inline; padding: 0; border: 0; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.rm-rail h4 #rail-approved[aria-current] { background: none; text-decoration: underline; }
 #step-approved h3 { margin: 18px 0 6px; font-size: 13px; }
 .approved-sheets td, .approved-preview td { white-space: nowrap; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .approved-sheets td.file { font-weight: 600; vertical-align: top; }

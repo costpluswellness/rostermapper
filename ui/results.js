@@ -18,9 +18,7 @@ const kept = (f) => (f.results ?? []).filter((r) => !isIgnored(f.name, r.sheet))
 
 /** The rail: Approved's row count, and the files to review: each file's name and how its run went (sheets ignored left out). */
 export function renderFiles() {
-  const approved = approvedFiles().flatMap((x) => x.results.flatMap((r) => r.records));
-  $('approved-count').textContent = approved.length ? counts(approved).movedForward : '';
-  $('rail-approved').hidden = !state.files.length;
+  renderApprovedRail();
   const status = (f) => {
     if (f.status === 'error') return f.error;
     if (f.status !== 'done') return f.status === 'running' ? 'running…' : '';
@@ -62,6 +60,29 @@ $('file-list').onclick = (e) => {
   const sheet = a.dataset.sheet ?? (f.status === 'done' ? toReview(f)[0]?.sheet ?? toReview(f, true)[0]?.sheet : undefined);
   if (i === state.current && state.step === 'review' && sheet !== state.sheet) { remember(); return pickSheet(sheet); }
   openFile(i, sheet);
+};
+
+// The rail's Approved section: each file with sheets approved, and those sheets with their rows moving
+// forward. A file opens Approved (its contract ID and sender email are there); a sheet opens at Review.
+function renderApprovedRail() {
+  const files = approvedFiles();
+  const rows = (results) => counts(results.flatMap((r) => r.records)).movedForward;
+  $('rail-approved-files').hidden = !files.length;
+  $('approved-count').textContent = files.length ? `${rows(files.flatMap((x) => x.results))} rows` : '';
+  $('approved-list').innerHTML = files.map(({ file, i, results }) =>
+    `<li><a href="#" data-approved-file title="${esc(`${file}\nOpen Approved`)}"${state.step === 'approved' ? ' class="open"' : ''}><span class="name">${esc(file)}</span><small>${plural(rows(results), 'row')}</small></a>` +
+    (state.files[i].results.length > 1 ? `<ul class="rail-sheets">${results.map((r) => `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}"${state.step === 'review' && i === state.current && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(`${r.sheet}: approved. Open it`)}"><span class="name">${esc(r.sheet)}</span><small>${rows([r])}</small></a></li>`).join('')}</ul>` : '') +
+    '</li>').join('');
+}
+$('approved-list').onclick = (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  e.preventDefault();
+  remember();
+  if (a.dataset.file === undefined) return go('approved');
+  const i = +a.dataset.file;
+  if (i === state.current && state.step === 'review') return pickSheet(a.dataset.sheet);
+  openFile(i, a.dataset.sheet);
 };
 
 /** Ignore a sheet, or bring it back. Ignoring the sheet open moves to the file's next one still kept. */
