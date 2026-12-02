@@ -1,10 +1,12 @@
 // Results: what a run did to every file, as the CLI's workbook tells it. The tabs are the workbook's
 // tables (see export/tables.ts), across every file: Sheets (one line per sheet, with its workbook),
-// Mapping, Issues and Left out. Each file opens in the steps from here, to see or change what happened.
-import { counts, issueRows, leftOutRows, mappingRows, sheetEntry, sheetWorkbooks, toBatchSummary, toReport, toZip, outputName } from './rostermapper.js';
-import { $, XLSX, download, esc, plural } from './lib.js';
-import { state, withInputs } from './state.js';
-import { checkedWith, go, openFile, pickSheet, remember, runFiles, timestamp } from './app.js';
+// Mapping, Issues and Left out. Each file opens in the steps from here, to see or change what happened;
+// Approve all moves every sheet still to review to Approved, where the download is.
+import { counts, issueRows, leftOutRows, mappingRows } from './rostermapper.js';
+import { $, esc, plural } from './lib.js';
+import { isApproved, state } from './state.js';
+import { go, openFile, pickSheet, remember, runFiles } from './app.js';
+import { approveAll, approvedFiles, toReview } from './approved.js';
 
 const MAX = 500; // rows drawn per tab; the workbooks hold every one
 let tab = 'sheets';
@@ -14,34 +16,39 @@ let filter = '';
 export const isIgnored = (file, sheet) => state.ignored.has(`${file}|${sheet}`);
 const kept = (f) => (f.results ?? []).filter((r) => !isIgnored(f.name, r.sheet));
 
-/** The rail's file list: each file's name and how its run went (sheets ignored left out). */
+/** The rail: Approved's row count, and the files to review: each file's name and how its run went (sheets ignored left out). */
 export function renderFiles() {
+  const approved = approvedFiles().flatMap((x) => x.results.flatMap((r) => r.records));
+  $('approved-count').textContent = approved.length ? counts(approved).movedForward : '';
+  $('rail-approved').hidden = !state.files.length;
   const status = (f) => {
     if (f.status === 'error') return f.error;
     if (f.status !== 'done') return f.status === 'running' ? 'running…' : '';
-    const c = counts(kept(f).flatMap((r) => r.records));
+    const c = counts(toReview(f).flatMap((r) => r.records));
     return `${c.movedForward} in · ${c.leftOut} out`;
   };
-  $('rail-files').hidden = !state.files.length;
-  $('file-count').textContent = state.files.length > 1 ? state.files.length : '';
+  // A file whose every sheet is approved has nothing left to review: it's on Approved only.
+  const staged = state.files.map((f, i) => ({ f, i })).filter(({ f }) => f.status !== 'done' || toReview(f, true).length);
+  $('rail-files').hidden = !staged.length;
+  $('file-count').textContent = staged.length > 1 ? staged.length : '';
   // One line per file: its name (in full on hover), and under it how it went: rows in, rows out (in red when any).
   const line = (f) => {
     if (f.status !== 'done') return `<small class="${f.status === 'error' ? 'bad' : ''}">${esc(status(f))}</small>`;
-    const c = counts(kept(f).flatMap((r) => r.records));
+    const c = counts(toReview(f).flatMap((r) => r.records));
     return `<small>${c.movedForward} in · <span class="${c.leftOut ? 'bad' : ''}">${c.leftOut} out</span>${c.withIssues ? ` · <span class="warn">${c.withIssues} with issues</span>` : ''}</small>`;
   };
-  // Under each file, its sheets (tabs), each opening at Review; an ignored one struck through.
+  // Under each file, its sheets still to review (tabs), each opening at Review; an ignored one struck through.
   const open = (i) => state.step === 'review' && i === state.current;
-  // Each sheet's row count, and × (↺ once ignored) to leave it out of Results and the download.
-  const sheets = (f, i) => f.status === 'done' && f.results.length > 1
-    ? `<ul class="rail-sheets">${f.results.map((r) => {
+  // Each sheet's row count, and × (↺ once ignored) to leave it out of Results and Approved.
+  const sheets = (f, i) => f.status === 'done' && (f.results.length > 1 || toReview(f, true).length < f.results.length)
+    ? `<ul class="rail-sheets">${toReview(f, true).map((r) => {
       const off = isIgnored(f.name, r.sheet);
-      return `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${off ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(off ? `${r.sheet}: ignored, left out of Results and the download` : r.sheet)}">` +
+      return `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${off ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(off ? `${r.sheet}: ignored, left out of Results and Approved` : r.sheet)}">` +
         `<span class="name">${esc(r.sheet)}</span><small>${r.records.length}</small>` +
-        `<span class="x" data-ignore="${esc(r.sheet)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and the download'}">${off ? '↺' : '×'}</span></a></li>`;
+        `<span class="x" data-ignore="${esc(r.sheet)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and Approved'}">${off ? '↺' : '×'}</span></a></li>`;
     }).join('')}</ul>`
     : '';
-  $('file-list').innerHTML = state.files.map((f, i) =>
+  $('file-list').innerHTML = staged.map(({ f, i }) =>
     `<li><a href="#" data-file="${i}"${open(i) ? ' class="open"' : ''} title="${esc(f.name)}"><span class="name">${esc(f.name)}</span>${line(f)}</a>${sheets(f, i)}</li>`).join('');
 }
 $('file-list').onclick = (e) => {
@@ -52,7 +59,7 @@ $('file-list').onclick = (e) => {
   const f = state.files[i];
   const x = e.target.closest('[data-ignore]');
   if (x) return toggleIgnored(f.name, x.dataset.ignore);
-  const sheet = a.dataset.sheet ?? f.results?.find((r) => !isIgnored(f.name, r.sheet))?.sheet;
+  const sheet = a.dataset.sheet ?? (f.status === 'done' ? toReview(f)[0]?.sheet ?? toReview(f, true)[0]?.sheet : undefined);
   if (i === state.current && state.step === 'review' && sheet !== state.sheet) { remember(); return pickSheet(sheet); }
   openFile(i, sheet);
 };
@@ -62,7 +69,7 @@ export function toggleIgnored(file, sheet) {
   const key = `${file}|${sheet}`;
   if (!state.ignored.delete(key)) state.ignored.add(key);
   if (state.step === 'review' && file === state.name && sheet === state.sheet && state.ignored.has(key)) {
-    const next = state.sheets.find((s) => !isIgnored(file, s.name));
+    const next = state.sheets.find((s) => !isIgnored(file, s.name) && !isApproved(file, s.name));
     if (next) { remember(); return pickSheet(next.name); }
   }
   go(state.step);
@@ -96,8 +103,7 @@ export function renderResults() {
   const pending = state.files.filter((f) => f.status === 'waiting' || f.status === 'running').length;
   $('results-summary').textContent = [plural(state.files.length, 'file'), plural(all.rows, 'row'), `${all.movedForward} moved forward`, `${all.leftOut} left out`, `${all.withIssues} with issues`].join(' · ') +
     (pending ? ` · ${pending} to go…` : '');
-  $('download-all').disabled = !done.length || pending > 0;
-  $('download-all').textContent = done.length === 1 && !state.files.some((f) => f.error) ? 'Download workbook' : 'Download all';
+  $('approve-all').disabled = pending > 0 || !state.files.some((f) => toReview(f).length);
   $('rerun').hidden = pending > 0 || !state.files.length;
   const count = (rows) => Math.max(0, rows.length - 1);
   const tabs = { sheets: ['Sheets', done.length], mapping: ['Mapping', count(mapping)], issues: ['Issues', count(issues)], leftOut: ['Left out', count(leftOut)] };
@@ -120,7 +126,7 @@ function sheetsTable() {
         if (isIgnored(f.name, r.sheet)) return `<tr class="ignored"><td>${esc(f.name)}</td><td>${esc(r.sheet)}</td><td colspan="6" class="muted">ignored</td><td><button type="button" class="textlink" data-restore="${i}" data-sheet="${esc(r.sheet)}">restore</button></td></tr>`;
         const c = counts(r.records);
         return `<tr><td><a href="#" data-open="${i}" data-sheet="${esc(r.sheet)}" title="Open in the steps">${esc(f.name)}</a></td><td>${esc(r.sheet)}</td><td>${esc(r.action.action)}</td><td>${esc(r.category.category)}</td>` +
-          `${num(c.rows)}${num(c.movedForward)}${num(c.leftOut)}${num(c.withIssues)}<td><button type="button" class="textlink" data-dl="${i}|${esc(r.sheet)}" title="${esc(outputName(r.file, 'xlsx'))}">xlsx</button></td></tr>`;
+          `${num(c.rows)}${num(c.movedForward)}${num(c.leftOut)}${num(c.withIssues)}<td class="muted small">${isApproved(f.name, r.sheet) ? 'approved' : ''}</td></tr>`;
       }).join('');
     }).join('');
 }
@@ -143,33 +149,7 @@ $('step-results').onclick = (e) => {
   if (open) { e.preventDefault(); return openFile(+open.dataset.open, open.dataset.sheet); }
   const restore = e.target.closest('[data-restore]');
   if (restore) return toggleIgnored(state.files[+restore.dataset.restore].name, restore.dataset.sheet);
-  const dl = e.target.closest('[data-dl]');
-  if (dl) {
-    const [i, sheet] = dl.dataset.dl.split('|');
-    const f = state.files[+i];
-    const r = f.results.find((x) => x.sheet === sheet);
-    download(toReport(f.name, withInputs([r]), { notes: { Checked: checkedWith() } }), XLSX, outputName(r.file, 'xlsx'));
-  }
 };
+$('approve-all').onclick = approveAll;
 $('rerun').onclick = () => runFiles();
 $('rail-results').onclick = (e) => { e.preventDefault(); if (state.files.some((f) => f.status !== 'waiting')) go('results'); else runFiles(); };
-
-// The CLI's output, in the browser: one workbook per sheet (sheetWorkbooks), or for several, a zip of
-// them with summary.xlsx (a browser can't save a folder): RM_20261117-143005.zip.
-$('download-all').onclick = () => {
-  const notes = { Checked: checkedWith() };
-  const used = new Set();
-  const unique = (name) => { let n = name; for (let k = 2; used.has(n); k++) n = name.replace(/\.xlsx$/, `_${k}.xlsx`); used.add(n); return n; };
-  const files = [];
-  const entries = [];
-  for (const f of state.files) {
-    if (f.error) entries.push({ file: f.name, sheet: '', error: f.error });
-    for (const book of sheetWorkbooks(f.name, withInputs(kept(f)), { notes })) {
-      const name = unique(book.name);
-      files.push({ name, bytes: book.bytes });
-      entries.push(sheetEntry(f.name, book.result, name));
-    }
-  }
-  if (files.length === 1 && !state.files.some((f) => f.error)) return download(files[0].bytes, XLSX, files[0].name);
-  download(toZip([{ name: 'summary.xlsx', bytes: toBatchSummary(entries) }, ...files]), 'application/zip', `RM_${timestamp()}.zip`);
-};

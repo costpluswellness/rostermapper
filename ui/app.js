@@ -18,6 +18,7 @@ import { applyFixes } from './steps/standardize.js';
 import { applyValidation, runChecks } from './steps/validate.js';
 import { renderReview } from './steps/review.js';
 import { renderFields } from './steps/fields.js';
+import { renderApproved } from './approved.js';
 
 // ─── Sources: which lookups may send data out ───────────────
 export function setSource(kind, on) {
@@ -56,19 +57,21 @@ $('how').onclick = () => {
 $('how-dialog').onclick = (e) => { if (e.target === $('how-dialog')) $('how-dialog').close(); }; // click outside closes
 
 // ─── Navigation ─────────────────────────────────────────────
-// Views: upload (a new run's files and options), results, and review (the file open).
-const VIEWS = ['upload', 'results', 'review'];
+// Views: upload (a new run's files and options), results, review (the file open) and approved.
+const VIEWS = ['upload', 'results', 'review', 'approved'];
 export function go(step) {
   if (step === 'review' && !state.result) step = 'upload';
   state.step = step;
   for (const s of VIEWS) $(`step-${s}`).hidden = s !== step;
   $('rail-new').toggleAttribute('aria-current', step === 'upload');
   $('rail-results').toggleAttribute('aria-current', step === 'results');
+  $('rail-approved').toggleAttribute('aria-current', step === 'approved');
   render();
   // Lookups run the first time a sheet opens (answers the run already got are reused); "Re-run checks" repeats them.
   if (step === 'review' && !state.checked) { state.checked = true; runChecks(); }
 }
 $('rail-new').onclick = (e) => { e.preventDefault(); remember(); state.opening = null; closeFile(); go('upload'); };
+$('rail-approved').onclick = (e) => { e.preventDefault(); remember(); go('approved'); };
 
 // ─── Mapping and Raw data: dialogs over the file's page ─────
 // The page behind recalculates with every change made in them.
@@ -110,8 +113,7 @@ async function boot() {
   state.category = session.category ?? ''; // from --category; not shown, written into the export
   state.effectiveDate = session.effectiveDate ?? '';
   $('action').value = state.action;
-  state.inputs = { ...session.inputs };
-  document.querySelectorAll('[data-input]').forEach((el) => (el.value = state.inputs[el.dataset.input] ?? ''));
+  state.inputs = { ...session.inputs }; // each file's contract ID and sender email until one is typed on Approved
   // --allow: added to the values allowed in this browser, for this session.
   for (const [f, list] of Object.entries(session.allowed ?? {})) for (const v of list) (state.allowed.get(f) ?? state.allowed.set(f, new Set()).get(f)).add(v);
   // --no-nppes / --no-census win for this session; the boxes still change them (and save).
@@ -196,12 +198,6 @@ $('mapping').onchange = async (e) => {
 $('mapping-clear').onclick = () => { state.mapping = null; $('mapping').value = ''; run(); renderUpload(); };
 $('action').onchange = (e) => { state.action = e.target.value; run(); };
 $('hdr-reset').onclick = () => setHeaderRow(state.autoRow);
-// Contract ID and sender email, in the Download dialog and by Results' Download all: written into
-// every row when downloading (withInputs), so nothing reruns as they're typed.
-document.querySelectorAll('[data-input]').forEach((el) => (el.oninput = () => {
-  state.inputs[el.dataset.input] = el.value.trim();
-  document.querySelectorAll(`[data-input="${el.dataset.input}"]`).forEach((other) => other !== el && (other.value = el.value));
-}));
 
 // readWorkbook removes SSNs as it reads, so they never reach the page's state or screen.
 function loadSheets(name, sheets, sheet, headerRow) {
@@ -294,6 +290,7 @@ export function render() {
   renderFiles();
   renderStatus();
   if (state.step === 'results') return renderResults();
+  if (state.step === 'approved') return renderApproved();
   if (!state.result || state.step !== 'review') return;
   renderReview();
   if ($('map-dialog').open) renderMap();
@@ -346,7 +343,9 @@ function addFiles(list) {
     return;
   }
   const names = new Set(files.map((f) => f.name));
+  // A file dropped again starts over: its sheets' choices and approvals go.
   for (const key of [...sheetMemo.keys()]) if (names.has(key.split('|')[0])) sheetMemo.delete(key);
+  for (const key of [...state.approved]) if (names.has(key.split('|')[0])) state.approved.delete(key);
   state.files = [...state.files.filter((f) => !names.has(f.name)),
     ...files.map((f) => ({ name: f.name, read: async () => readWorkbook(await f.arrayBuffer()), status: 'waiting' }))];
   runFiles({ open: true, only: names });
@@ -357,6 +356,8 @@ $('clear-files').onclick = () => {
   state.runToken = {}; // stops a run in progress
   state.files = [];
   state.ignored = new Set();
+  state.approved = new Set();
+  state.fileInputs = new Map();
   sheetMemo.clear();
   closeFile();
   go('upload');
@@ -402,7 +403,7 @@ export async function runFiles({ open = false, sheet, headerRow, only } = {}) {
     if (only && !only.has(f.name) && f.status === 'done') continue;
     Object.assign(f, { status: 'waiting', results: undefined, error: undefined });
   }
-  if (!only) sheetMemo.clear(); // a new run starts every sheet afresh
+  if (!only) { sheetMemo.clear(); state.approved = new Set(); } // a new run starts every sheet afresh
   closeFile();
   if (!open) {
     go('results');

@@ -28,7 +28,9 @@ export const state = {
   checked: false, // lookups have run for this sheet
   sources: loadSources(), // New run's external sources: { nppes, census }, true when that lookup may run
   effectiveDate: '', // Upload: YYYY-MM-DD for rows whose effective date is blank
-  inputs: {}, // Download: input field id → the value written into every row (contract ID, sender email)
+  inputs: {}, // the host's or CLI's contract ID and sender email (input field id → value): each file's to start with
+  fileInputs: new Map(), // Approved: file → { input field id → value } typed for that file, written into its rows
+  approved: new Set(), // "file|sheet" of sheets approved: out of the files to review, into Approved and its download
   files: [], // the files dropped together: { name, read() → sheets, status: waiting|running|done|error, results?, error? }
   current: -1, // the file open at Review, by index in `files`
   ignored: new Set(), // "file|sheet" of sheets left out of Results and the downloads (× on a sheet tab)
@@ -38,12 +40,13 @@ export const state = {
   allowed: loadAllowed(), // field → values the user allowed as written (provider types like AHP): not flagged
 };
 
-/** Results with the Download inputs (contract ID, sender email) written into every row; a blank one is left out. */
-export function withInputs(results) {
-  const set = Object.entries(state.inputs).filter(([, v]) => v);
-  if (!set.length) return results;
-  return results.map((r) => ({ ...r, records: r.records.map((x) => ({ ...x, values: { ...x.values, ...Object.fromEntries(set) } })) }));
-}
+/** The fields typed per file on Approved: [id, label, input type]. */
+export const INPUTS = [['network.contract_id', 'Contract ID', 'text'], ['network.sender_email', 'Sender email', 'email']];
+/** A file's contract ID and sender email: as typed for it, else the host's. */
+export const inputsFor = (file) => state.fileInputs.get(file) ?? state.inputs;
+
+export const sheetKey = (file, sheet) => `${file}|${sheet}`;
+export const isApproved = (file, sheet) => state.approved.has(sheetKey(file, sheet));
 
 // Values allowed as written, remembered in this browser so the next roster from the sender keeps them.
 function loadAllowed() {
