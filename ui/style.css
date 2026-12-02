@@ -325,7 +325,7 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .chains td b { display: block; font-weight: 600; }
 .chains td > span { display: block; font-size: 12px; color: var(--muted); }
 .chains td > b .mark { font-size: 13px; }
-.graph { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 56px; max-height: 680px; overflow: auto; padding: 0 2px 12px; border-top: 1px solid var(--rule); }
+.graph { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 56px; max-height: 680px; overflow: auto; padding: 0 2px 12px; border-top: 1px solid var(--rule); }
 #links { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
 #links path { fill: none; stroke: var(--link); stroke-width: 1; }
 #links path.lit { stroke: var(--link-lit); stroke-width: 1.5; }
@@ -334,15 +334,14 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .entities h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 0 8px; background: var(--bg); font-size: 13px; font-weight: 400; color: var(--ink-kind); }
 .entities h4 span { color: var(--muted); }
 .entities > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.entities > ul > li { background: var(--bg-kind); border: 1px solid var(--line-kind); border-radius: 5px; padding: 4px 8px; cursor: pointer; font-size: 12px; line-height: 1.35; }
-.entities > ul > li > b { display: block; font-weight: 600; }
-.entities > ul > li > span { display: block; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
-.entities > ul > li .links-line { display: none; }
-.entities > ul > li .issues { color: var(--weak); }
-.entities > ul > li dl { display: none; margin: 8px 0 0; font-size: 12px; }
-.entities > ul > li.selected dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
-.entities > ul > li dt { color: var(--muted); }
-.entities > ul > li dd { margin: 0; overflow-wrap: anywhere; }
+.entities > ul { gap: 8px; }
+/* Cards: one size and one layout per kind, every row always there */
+.entities > ul > li { display: flex; flex-direction: column; min-height: var(--card-h, 0); background: var(--bg-kind); border: 1px solid var(--line-kind); border-radius: 7px; padding: 8px 10px; cursor: pointer; font-size: 12.5px; line-height: 1.4; }
+.entities.provider > ul > li { --card-h: 6.4rem; }
+.entities.practice > ul > li { --card-h: 5.2rem; }
+.entities.billing > ul > li { --card-h: 4.4rem; }
+.entities > ul > li .links-line { display: none; font-size: 11.5px; color: var(--muted); }
+.entities > ul > li.term { border-style: dashed; border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 .entities > ul > li.lit { border-color: var(--ink-kind); }
 .entities > ul > li.selected { box-shadow: 0 0 0 1px var(--ink-kind); }
 .graph.focus .entities > ul > li:not(.lit) { opacity: .45; }
@@ -366,8 +365,6 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm :is(ul.fixes, ul.inline) b { display: inline; }
 .rm ul.fixes ul { list-style: none; padding-left: 10px; margin: 2px 0 0; }
 .rm ul.inline { list-style: none; margin: 2px 0 4px; padding: 0; }
-.entities > ul > li ul.fixes { display: none; }
-.entities > ul > li.selected ul.fixes { display: block; }
 #issues .use { margin-left: 4px; }
 #issues :is(.ent-provider, .ent-practice, .ent-billing) { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
 #issues .ent-provider { color: var(--provider-ink); }
@@ -386,3 +383,113 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 #results-filter { margin-left: auto; width: 14rem; }
 .rm table.results td { font-size: 13px; }
 .rm table.results td.long { min-width: 18rem; }
+
+/* Cards (graph and table): name with the network tags top right, then blocks of label-free lines
+ * split by hairlines. Tags (NPI, TIN, LIC) only where a value doesn't say what it is. */
+.rm .card-head { display: flex; align-items: flex-start; gap: 8px; }
+.rm .card-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.rm .meta { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.rm .meta-tags { display: flex; gap: 3px; }
+.rm .meta .date { font: inherit; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; background: none; border: 0; padding: 0 2px; border-radius: 3px; cursor: pointer; }
+.rm .meta button.date:hover { color: inherit; background: var(--panel); text-decoration: underline dotted; }
+.rm .meta input.date { font-size: 11px; padding: 0 4px; min-width: 0; width: 8.5rem; }
+.rm .meta .add { font-size: 10.5px; }
+.rm .meta .tag, .rm .badge { font-size: 9.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; line-height: 15px; border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; color: var(--muted); white-space: nowrap; }
+.rm .meta .tag.dir { color: var(--mapped); border-color: color-mix(in srgb, var(--mapped) 45%, transparent); }
+.rm .meta .tag.dir.off { color: var(--muted); text-decoration: line-through; }
+.rm .badge.term { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+.rm .badge.update { color: var(--weak); border-color: var(--weak); }
+.rm .card-body { font-size: 12.5px; line-height: 1.45; }
+.rm .card-body .block { position: relative; padding: 3px 0 0; }
+.rm .card-body .block + .block { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line-kind, var(--rule)); }
+.rm .card-body .block > div { min-width: 0; overflow-wrap: anywhere; padding-right: 14px; }
+.rm .card-body .tag { font-size: 9.5px; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.rm .card-body .pen { position: absolute; right: -4px; bottom: 0; border: 0; background: none; padding: 0 2px; color: var(--muted); cursor: pointer; visibility: hidden; font-size: 12px; }
+.rm :is(li, td):hover .card-body .pen { visibility: visible; }
+.rm .card-body .pen:hover { color: inherit; }
+.rm .v { margin: 0; padding: 0 2px; cursor: help; }
+.rm .v.ok { background: none; color: var(--mapped); }
+.rm .v.ok::after { content: ' ✓'; font-size: .85em; }
+.rm .v.unchecked { background: none; color: inherit; padding: 0; }
+.rm button.v.fixable { font: inherit; border: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+/* A suggestion: the source's value as a chip, click to use it. Missing: a dashed chip, click to add. */
+.rm .sugg, .rm .add { font: inherit; font-size: 11.5px; line-height: 16px; margin-left: 4px; padding: 0 7px; border-radius: 9px; cursor: pointer; white-space: nowrap; vertical-align: 1px; }
+.rm .sugg { color: var(--weak); background: var(--weak-soft); border: 1px solid color-mix(in srgb, var(--weak) 50%, transparent); font-weight: 600; }
+.rm .sugg:hover, .rm .sugg:focus-visible { background: var(--weak); color: var(--bg); outline: none; }
+.rm .add { color: var(--weak); background: transparent; border: 1px dashed color-mix(in srgb, var(--weak) 70%, transparent); margin-left: 0; }
+.rm .add:hover, .rm .add:focus-visible { border-style: solid; background: var(--weak-soft); outline: none; }
+.rm .undo { border: 0; background: none; padding: 0 2px; margin-left: 2px; font-size: 11px; color: var(--muted); cursor: pointer; visibility: hidden; }
+.rm :is(li, td):hover .undo { visibility: visible; }
+.rm .undo:hover { color: inherit; }
+.legend .sugg, .legend .add { cursor: default; }
+.legend .sugg:hover { background: var(--weak-soft); color: var(--weak); }
+#links path.term { stroke: var(--bad); stroke-dasharray: 4 3; opacity: .7; }
+.chains td.network { white-space: nowrap; }
+.chains td.network .meta { align-items: flex-start; margin-top: 2px; }
+.chains tr.term td { background: color-mix(in srgb, var(--bad) 5%, transparent); }
+.legend { display: inline-flex; gap: 10px; color: var(--muted); }
+.sheet-bar h3 { margin: 0; }
+
+/* Review's top: Data (first rows) then Mapping (fields still to map), each short and fixed */
+.top-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 14px; }
+.block { min-width: 0; }
+.block h3 { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 6px; }
+.block h3 .textlink { margin-left: auto; }
+.rm .peek { max-height: 12.5rem; }
+.rm #peek :is(th, td) { white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; padding: 4px 8px; }
+.rm #peek th { color: inherit; font-weight: 600; }
+.rm #peek th.mapped { box-shadow: inset 0 2px 0 var(--ink-kind); }
+.rm #peek th.unmapped { color: var(--muted); font-weight: 400; }
+.rm .to-map { max-height: 11rem; }
+.rm #to-map td { padding: 4px 8px; font-size: 13px; vertical-align: middle; }
+.rm #to-map td:first-child { white-space: nowrap; width: 1%; color: var(--ink-kind); }
+.rm #to-map td:last-child { width: 1%; text-align: right; }
+.rm #to-map td.done { width: auto; color: var(--mapped); text-align: left; }
+.rm #to-map .req { font-size: 11px; color: var(--bad); margin-left: 4px; }
+.rm #to-map .colpick { width: auto; max-width: 14rem; font-size: 12px; }
+.rm #to-map .values { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* Rail: each file's sheets under it */
+.rm-rail .rail-sheets { margin: 0 0 4px 10px; border-left: 1px solid var(--rule); }
+.rm-rail .rail-sheets a { padding: 2px 8px; font-size: 12.5px; color: var(--muted); }
+.rm-rail .rail-sheets a[aria-current] { color: inherit; }
+.rm-rail .rail-sheets a.ignored { text-decoration: line-through; opacity: .6; }
+.rm-rail a.open { font-weight: 600; }
+.rm-rail h4 #clear-files { float: right; font-size: 11px; letter-spacing: 0; text-transform: none; }
+.rm .chains td.network > .badge { display: inline-block; }
+.rm .chains td.network > .meta { display: flex; }
+.rm .all-ok .v.ok::after { content: none; }
+.rm .all-ok .tick { color: var(--mapped); font-size: .85em; margin-left: 3px; }
+.rm .card-title .v.ok { color: inherit; }
+.rm .card-title .v.ok::after { color: var(--mapped); }
+.rm .v.ok { padding: 0; }
+/* An address: one verdict for the whole block */
+.rm .block.addr.ok { color: var(--mapped); }
+.rm .block.addr.unknown { color: var(--weak); }
+.rm .addr-flag { margin-left: 4px; vertical-align: 1px; font-size: 9.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; border: 1px dashed currentColor; border-radius: 3px; padding: 0 4px; }
+.rm .block-sugg { display: block; margin: 3px 0 0; white-space: normal; text-align: left; border-radius: 6px; font-weight: 500; }
+.rm .block.addr .v.unchecked { color: inherit; }
+/* Provider: NPI and taxonomy tagged on one line, the specialty in words under them */
+.rm .card-body .tag { font-size: 10px; }
+.rm .card-body .tag:not(:first-child) { margin-left: 10px; }
+.rm .card-body .tax { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rm .card-body .spec { flex: 1; min-width: 0; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm .card-title .tick { color: var(--mapped); font-size: .85em; margin-left: 4px; }
+.rm .card-title .v.suggest { padding: 0 2px; }
+.rm .head-link { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--rule); text-underline-offset: 4px; }
+.rm .head-link:hover { text-decoration-color: var(--accent); }
+.rm #peek th[data-field] { cursor: pointer; }
+.rm #peek th[data-field]:hover { background: var(--accent-soft); }
+.rm .card-title .na { color: var(--muted); font-weight: 400; }
+/* Fields: every row with every field, as exported */
+#fields-dialog .scroll { max-height: 72vh; }
+.rm #fields-filter { margin-left: auto; width: 14rem; font-size: 13px; padding: 3px 8px; }
+.rm #fields :is(th, td) { white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; padding: 4px 8px; }
+.rm #fields th { color: var(--ink-kind, var(--muted)); background: color-mix(in srgb, var(--ink-kind, currentColor) 8%, var(--bg)); font-weight: 600; }
+.rm #fields th small { display: block; font-size: 9.5px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; opacity: .75; }
+.rm #fields .rn { color: var(--muted); font-variant-numeric: tabular-nums; position: sticky; left: 0; background: var(--bg); }
+.rm #fields th.rn { z-index: 1; }
+.rm #fields td.fail { color: var(--bad); background: var(--bad-soft); }
+.rm #fields td.warn { color: var(--weak); background: var(--weak-soft); }
+.rm #fields td.ok { color: var(--mapped); }
+.rm #fields tr.dropped td:not(.rn) { text-decoration: line-through; opacity: .55; }

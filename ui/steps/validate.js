@@ -1,6 +1,6 @@
 // Checks: look up NPIs and addresses, draw each entity's checks as a card (Review's graph and table),
 // accept or undo suggestions. A run does the same in one go (validateRecords), applying only trusted fixes.
-import { RANK, applyDropRules, checkIssues, lookupAll, lookupTargets, recordChecks } from '../rostermapper.js';
+import { NUCC, RANK, applyDropRules, checkIssues, lookupAll, lookupTargets, recordChecks } from '../rostermapper.js';
 import { $, LOOKUP, esc, plural } from '../lib.js';
 import { SOURCE_NAME, state } from '../state.js';
 import { render, run, setSource, status } from '../app.js';
@@ -39,29 +39,43 @@ const LABEL = (f) => { const n = f.split('.')[1]; return ACRONYMS[n] ?? n[0].toU
 export const MARK = { ok: '✓', suggest: '⚠', warn: '⚠', fail: '✕', skip: '·' };
 // The NPPES NPI Registry's page for an NPI, linked from every NPI on a card.
 export const npiUrl = (npi) => `https://npiregistry.cms.hhs.gov/provider-view/${encodeURIComponent(npi)}`;
-// A line alternates fields and separators: [F(a), ' · ', F(b)]. A field may carry a label (F(f, 'NPI ')).
-// Empty fields drop out with their separator; a line with no values is dropped.
-const F = (f, pre = '') => ({ f, pre });
-const none = (text) => `<span class="none">${text}</span>`;
-// Per kind: the fields checked, the card's title and lines, and what to say when a key value is missing.
+// A card reads like an address label: no field labels where the value says what it is, a tiny tag
+// where it doesn't (NPI, TIN, LIC), blanks left out. A rule splits who or where it is from the rest.
+// Each value shows its state in how it's written:
+//   confirmed   green with ✓ (a source agreed, or a value accepted or filled in from one; ↺ on hover)
+//   suggestion  amber, followed by the source's value as a chip: click it to use it
+//   problem     red (a value that can't be cleaned, or a source that disagrees with no fix)
+//   not checked plain: no source looks at this value, or the lookups haven't run
+//   missing     a dashed "+ ZIP" chip where the value goes: click to add it
+// A part is a field, with the text before it (default " · ") and an optional tag.
+const P = (f, sep = ' · ', tag = '') => ({ f, sep, tag });
+const NAME = [P('provider.first_name', ''), P('provider.middle_name', ' '), P('provider.last_name', ' '), P('provider.degree', ', ')];
+const ADDRESS_LINES = (k) => [[P(`${k}.address_1`, '')], [P(`${k}.address_2`, '')], [P(`${k}.city`, ''), P(`${k}.state`, ', '), P(`${k}.zip`, ' ')]];
+// A taxonomy line: the code (checked like any value; its format says what it is) and the specialty it stands for in
+// words: the sender's specialty for the first code, else NUCC's name for it.
+const taxonomy = (n) => (values, ctx) => {
+  const f = `provider.taxonomy_${n}`;
+  const code = lineHtml('provider', [P(f, '')], ctx);
+  if (!code) return '';
+  const name = (n === 1 && values['provider.specialty_1']) || NUCC[values[f]];
+  return `<span class="tax${n > 1 ? ' tax2' : ''}">${code}${name ? ` <span class="spec" title="${esc(name)}">${esc(name)}</span>` : ''}</span>`;
+};
 const CARD = {
   provider: {
-    fields: ['provider.npi', 'provider.first_name', 'provider.middle_name', 'provider.last_name', 'provider.degree', 'provider.gender', 'provider.taxonomy_1', 'provider.taxonomy_2', 'provider.license_number'],
-    title: () => [F('provider.first_name'), ' ', F('provider.middle_name'), ' ', F('provider.last_name'), ', ', F('provider.degree')],
-    lines: () => [[F('provider.npi', 'NPI ')], [F('provider.gender'), ' · ', F('provider.taxonomy_1'), ' · ', F('provider.taxonomy_2')], [F('provider.license_number', 'License ')]],
-    missing: (v) => [!v['provider.npi'] && 'No NPI', !v['provider.taxonomy_1'] && 'No taxonomy'],
+    fields: ['provider.npi', 'provider.first_name', 'provider.middle_name', 'provider.last_name', 'provider.degree', 'provider.gender', 'provider.taxonomy_1', 'provider.taxonomy_2', 'provider.license_number', 'provider.dea_number', 'provider.specialty_1'],
+    title: NAME,
+    // NPI, then each taxonomy code with its specialty in words.
+    blocks: [[[P('provider.npi', '', 'NPI')], taxonomy(1), taxonomy(2)], [[P('provider.gender', ''), P('provider.license_number', ' · ', 'LIC'), P('provider.dea_number', ' · ', 'DEA')]]],
   },
   practice: {
-    fields: ['practice.address_1', 'practice.city', 'practice.state', 'practice.zip'],
-    title: (v) => [v['practice.location_name'] || v['practice.dba'] || 'Practice location'],
-    lines: () => addressLines('practice'),
-    missing: (v) => [!v['practice.address_1'] && 'No address'],
+    fields: ['practice.address_1', 'practice.address_2', 'practice.city', 'practice.state', 'practice.zip'],
+    title: (v) => v['practice.location_name'] || v['practice.dba'] || '', // none: N/A
+    blocks: [ADDRESS_LINES('practice')],
   },
   billing: {
-    fields: ['billing.legal_name', 'billing.tax_id', 'billing.npi', 'billing.address_1', 'billing.city', 'billing.state', 'billing.zip'],
-    title: (v) => [v['billing.legal_name'] ? F('billing.legal_name') : 'No legal name'],
-    lines: () => [[F('billing.tax_id', 'TIN '), ' · ', F('billing.npi', 'NPI ')], ...addressLines('billing')],
-    missing: () => [],
+    fields: ['billing.legal_name', 'billing.tax_id', 'billing.npi', 'billing.address_1', 'billing.address_2', 'billing.city', 'billing.state', 'billing.zip'],
+    title: [P('billing.legal_name', '')],
+    blocks: [[[P('billing.tax_id', '', 'TIN'), P('billing.npi', ' ', 'NPI TYPE II')]], ADDRESS_LINES('billing')],
   },
 };
 const CARD_KINDS = [
@@ -69,30 +83,57 @@ const CARD_KINDS = [
   ['practice', 'Practice locations', () => state.entities.locations],
   ['billing', 'Billing', () => state.entities.billing],
 ];
-const addressLines = (p) => [[F(`${p}.address_1`)], [F(`${p}.address_2`)], [F(`${p}.city`), ', ', F(`${p}.state`), ' ', F(`${p}.zip`)]];
 const problem = (s) => s === 'fail' || s === 'suggest' || s === 'warn';
+const npiLink = (value, html) => `<a class="npi" href="${npiUrl(value)}" target="_blank" rel="noopener" title="Open in the NPPES NPI Registry">${html}</a>`;
+const SHORT = { address_1: 'street', address_2: 'line 2', zip: 'ZIP', npi: 'NPI', tax_id: 'TIN', taxonomy_1: 'taxonomy', legal_name: 'legal name', license_number: 'license', last_name: 'last name', first_name: 'first name' };
+const shortLabel = (f) => { const n = f.split('.')[1]; return SHORT[n] ?? n.replace(/_/g, ' '); };
+const ADDRESS_PART = /\.(address_1|address_2|city|state|zip)$/;
+const useChip = (f, rows, c, label) => `<button class="sugg" data-use="${f}" data-rows="${rows.join(',')}" data-value="${esc(c.suggestion)}" data-also="${esc(JSON.stringify(c.also ?? {}))}" data-source="${esc(c.source)}" title="${esc(`${c.source}: ${c.detail}\nClick to use it`)}">${label}</button>`;
 
-function renderLine(parts, values, marks) {
-  if (parts.length === 1 && typeof parts[0] === 'string') return parts[0] === 'No legal name' ? none(parts[0]) : esc(parts[0]);
-  // Segments of [text, mark, link]; neighbouring values with the same result share one highlight.
-  const segs = [];
-  let sep = '';
-  for (const p of parts) {
-    if (typeof p === 'string') { sep = p; continue; }
-    const value = values[p.f];
-    if (!value) continue;
-    // Only problems are highlighted: a value is taken as confirmed unless marked otherwise (the card's ✓ says it was checked).
-    const m = ['skip', 'ok'].includes(marks.get(p.f)?.status) ? undefined : marks.get(p.f);
-    const link = p.f.endsWith('.npi') && /^\d{10}$/.test(value) ? npiUrl(value) : '';
-    const last = segs.at(-1);
-    if (last && !p.pre && !link && !last[2] && last[1]?.status === m?.status) { last[0] += sep + value; if (m) last[1].tip += `\n${m.tip}`; }
-    else { if (last) segs.push([sep, undefined]); if (p.pre) segs.push([p.pre, undefined]); segs.push([value, m && { ...m }, link]); }
+// One value as the card shows it, with its state; `item` is its check or accepted suggestion.
+function fieldHtml(kind, f, value, item, mark, rows, missing) {
+  const key = rows.join(',');
+  const c = item?.check;
+  const offer = c && !item.acc && c.suggestion !== undefined && (c.status === 'suggest' || c.status === 'fail' || c.status === 'warn');
+  const theirs = offer ? esc([c.suggestion, ...Object.values(c.also ?? {})].join(' / ')) : '';
+  if (!value) {
+    if (offer) return useChip(f, rows, c, `+ ${theirs}`); // a blank a source can fill
+    if (!missing) return '';
+    // An address part opens the whole address to edit; anything else, its own input.
+    if (ADDRESS_PART.test(f)) return `<button class="add" data-edit-address="${kind}|${key}" title="Missing: add the address">+ ${esc(shortLabel(f))}</button>`;
+    if (state.editing === `${f}|${key}`) return editControl(f, rows, '');
+    return `<button class="add" data-edit="${esc(`${f}|${key}`)}" title="Missing: type it for ${plural(rows.length, 'row')}">+ ${esc(shortLabel(f))}</button>`;
   }
-  // An NPI is a link to its page in the NPPES NPI Registry.
-  return segs.map(([t, m, link]) => {
-    const text = m ? `<span class="v ${m.status}" title="${esc(m.tip)}">${esc(t)}</span>` : esc(t);
-    return link ? `<a class="npi" href="${link}" target="_blank" rel="noopener" title="Open in the NPPES NPI Registry">${text}<span class="arrow" aria-hidden="true">↗</span></a>` : text;
-  }).join('');
+  const npi = f.endsWith('.npi') && /^\d{10}$/.test(value);
+  const wrap = (cls, tip) => { const span = `<span class="v ${cls}" title="${esc(tip)}">${esc(value)}</span>`; return npi ? npiLink(value, span) : span; };
+  if (item?.acc) {
+    const was = state.before.get(item.row)?.[f];
+    const tip = item.acc.auto ? (was ? `Changed by ${item.acc.source}: ${changeText(item)}` : `Filled in from ${item.acc.source}`) : `Accepted from ${item.acc.source}`;
+    return wrap('ok', tip) + `<button class="undo" data-undo="${f}" data-rows="${key}" title="${esc(`Undo: put back ${was || 'the blank'}`)}">↺</button>`;
+  }
+  if (offer) return wrap(c.status === 'fail' ? 'fail' : 'suggest', `${c.source}: ${c.detail}`) + useChip(f, rows, c, `→ ${theirs}`);
+  if (mark?.status === 'fail' && !c) { // not cleaned: fix it by typing
+    if (state.editing === `${f}|${key}`) return editControl(f, rows, value);
+    return `<button class="v fail fixable" data-edit="${esc(`${f}|${key}`)}" title="${esc(`${mark.tip}\nClick to fix`)}">${esc(value)}</button>`;
+  }
+  if (c?.status === 'ok') return wrap('ok', `${c.source}: ${c.detail}`);
+  if (c && problem(c.status)) return wrap(c.status === 'fail' ? 'fail' : 'suggest', `${c.source}: ${c.detail}`);
+  return wrap('unchecked', c?.status === 'skip' ? `${c.source}: ${c.detail}` : 'Not checked against a source');
+}
+
+// A line's parts, blanks left out with their separator; '' when nothing in it shows. When every value
+// in it is confirmed, the line gets one ✓ at its end rather than one per value.
+function lineHtml(kind, parts, ctx) {
+  let out = '';
+  let n = 0, ok = 0;
+  for (const p of parts) {
+    const html = fieldHtml(kind, p.f, ctx.values[p.f], ctx.byField.get(p.f), ctx.marks.get(p.f), ctx.rows, ctx.blanks.has(p.f));
+    if (!html) continue;
+    n++;
+    if (/^(<a [^>]*>)?<span class="v ok"/.test(html)) ok++;
+    out += (out ? p.sep : '') + (p.tag ? `<span class="tag">${p.tag}</span>` : '') + html;
+  }
+  return n > 1 && ok === n ? `<span class="all-ok">${out}<span class="tick">✓</span></span>` : out;
 }
 
 // One entity's checks: its values (first non-empty per field, as elsewhere), each checked field's
@@ -126,40 +167,129 @@ function entityChecks(kind, entity) {
   return { values, items, status: formats.length ? 'fail' : status, marks, formats };
 }
 
+// What the entity's rows ask of the network: ADD (the default, not shown), UPDATE or TERM, when, as
+// what type of provider, and whether it's listed in the directory. Across its rows: each distinct value.
+const distinct = (rows, f) => [...new Set(rows.map((r) => state.byRow.get(r)?.clean.values[f]).filter(Boolean))];
+export function networkOf(rows) {
+  const actions = rows.map((r) => state.byRow.get(r)?.clean.values['network.action_type'] || 'ADD');
+  const term = actions.filter((a) => a === 'TERM').length;
+  const update = actions.filter((a) => a === 'UPDATE').length;
+  return { list: rows, rows: rows.length, term, update, dates: distinct(rows, 'network.effective_date'), types: distinct(rows, 'network.provider_type'), dir: distinct(rows, 'network.show_in_dir') };
+}
+/** The action as a badge: nothing for ADD; TERM (or UPDATE) when every row asks it, "part TERM" when some do. */
+export function actionBadge(n) {
+  if (n.term) return `<span class="badge term" title="${esc(n.term === n.rows ? 'Every row terminates' : `${n.term} of ${n.rows} rows terminate`)}">${n.term === n.rows ? 'TERM' : 'part TERM'}</span>`;
+  if (n.update) return `<span class="badge update" title="${esc(`${n.update} of ${n.rows} rows update`)}">${n.update === n.rows ? 'UPDATE' : 'part UPDATE'}</span>`;
+  return '';
+}
+const DIR = { 1: true, Y: true, YES: true, TRUE: true, 0: false, N: false, NO: false, FALSE: false };
 /**
- * One entity as a card: { mark, head, lines, fixes }, all HTML. The mark is its worst check (hover
- * for all); fixes are the problems, each with "Use" when the source suggests a value. Shared by
- * Validate's cards and Review's table and graph.
+ * What the network gets, for a card's top-right corner: the action (TERM or UPDATE; ADD isn't shown),
+ * the provider type and directory listing as tags, and under them the effective (or term) date.
+ */
+export function networkMeta(n, { action = true, details = true } = {}) {
+  const dir = n.dir.map((d) => DIR[String(d).toUpperCase()]);
+  const tags = [action && actionBadge(n),
+    details && n.types.map((t) => `<span class="tag ptype" title="Provider type">${esc(t)}</span>`).join(''),
+    details && dir.length ? (dir.every((d) => d === false) ? '<span class="tag dir off" title="Not shown in the directory">no dir</span>'
+      : `<span class="tag dir" title="${esc(dir.some((d) => d === false) ? 'Shown in the directory for some rows' : 'Shown in the directory')}">dir</span>`) : ''].filter(Boolean).join('');
+  // The date is typed over in place (every row of the card): a date box while editing.
+  const key = `network.effective_date|${n.list.join(',')}`;
+  const label = n.term === n.rows ? 'Term date' : 'Effective date';
+  const date = !details ? '' : state.editing === key
+    ? `<input type="date" class="fix date" data-editing="${esc(key)}" value="${esc(n.dates[0] ?? '')}" aria-label="${label}">`
+    : n.dates.length
+      ? `<button class="date" data-edit="${esc(key)}" title="${esc(`${label}: ${n.dates.join(', ')}\nClick to change`)}">${n.term === n.rows ? 'term ' : ''}${esc(n.dates[0])}${n.dates.length > 1 ? ` +${n.dates.length - 1}` : ''}</button>`
+      : `<button class="add" data-edit="${esc(key)}" title="No ${label.toLowerCase()}: click to add one">+ ${n.term === n.rows ? 'term' : 'eff'} date</button>`;
+  return tags || date ? `<span class="meta"><span class="meta-tags">${tags}</span>${date}</span>` : '';
+}
+
+// An address is one lookup with one answer, so it gets one verdict, not one per part:
+//   ok        the geocoder found it: the address in green, one ✓; when its spelling was applied
+//             (city, ZIP, a suite moved to line 2), one ↺ puts the whole address back (hover: what changed)
+//   suggest   found, with differences not applied (undone before): one chip with the geocoder's
+//             address; click to use all of it
+//   unknown   not in the geocoder's street ranges: "not found" (common for new buildings)
+//   none      not looked up (lookups off, a PO box, nothing to look up): plain
+// Parts the sender left blank keep their "+ ZIP" chips; a part that couldn't be cleaned stays red.
+function addressVerdict(kind, entity, values, byField) {
+  const parts = ['address_1', 'address_2', 'city', 'state', 'zip'].map((a) => `${kind}.${a}`);
+  const items = parts.map((f) => byField.get(f)).filter(Boolean);
+  const key = entity.rows.join(',');
+  const census = items.filter((i) => (i.acc ?? i.check)?.source === 'Census');
+  // Values shown plain: the block carries the state. Only a value that couldn't be cleaned keeps its own.
+  const ctx = (c) => ({ ...c, byField: new Map(), marks: new Map([...c.marks].filter(([f, m]) => parts.includes(f) && m.status === 'fail' && !byField.has(f))) });
+  const line1 = byField.get(`${kind}.address_1`)?.check;
+  const changed = census.filter((i) => i.acc);
+  const pending = census.filter((i) => !i.acc && i.check?.suggestion !== undefined && i.check.status === 'suggest');
+  if (!census.length && !line1) return { cls: '', tip: '', after: '', ctx };
+  if (line1?.status === 'skip') return { cls: '', tip: line1.detail, after: '', ctx };
+  if (line1?.status === 'warn' && !pending.length) return { cls: 'unknown', tip: line1.detail, after: ' <span class="addr-flag">not found</span>', ctx };
+  if (pending.length) {
+    // The geocoder's address: its value for each part it would change, ours for the rest.
+    const theirs = { ...values };
+    for (const i of pending) { theirs[i.f] = i.check.suggestion; Object.assign(theirs, i.check.also ?? {}); }
+    const cityLine = [theirs[`${kind}.city`], [theirs[`${kind}.state`], theirs[`${kind}.zip`]].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const text = [theirs[`${kind}.address_1`], theirs[`${kind}.address_2`], cityLine].filter(Boolean).join(', ');
+    const many = pending.map((i) => ({ f: i.f, value: i.check.suggestion, also: i.check.also ?? {}, source: 'Census' }));
+    return { cls: 'suggest', tip: pending.map((i) => i.check.detail).join('\n'), ctx,
+      after: `<button class="sugg block-sugg" data-use-many="${esc(JSON.stringify(many))}" data-rows="${key}" title="Use the Census geocoder's address">→ ${esc(text)}</button>` };
+  }
+  const was = changed.map((i) => `${i.f.split('.')[1].replace('_', ' ')}: ${changeText(i)}`);
+  const undo = changed.length ? `<button class="undo" data-undo="${changed.map((i) => i.f).join(',')}" data-rows="${key}" title="${esc(`Put back the address as sent\n${was.join('\n')}`)}">↺</button>` : '';
+  const found = line1?.detail ?? 'Found by the Census geocoder';
+  return { cls: 'ok', tip: changed.length ? `${found}\nStandardized by Census:\n${was.join('\n')}` : found, after: `<span class="tick">✓</span>${undo}`, ctx };
+}
+
+// A name is one lookup too: NPPES compares first and last name with the NPI's. One verdict for the
+// whole name: one ✓ when NPPES agrees, amber (hover for why) when it doesn't, plain when not looked up.
+function nameHtml(parts, ctx) {
+  const checks = parts.map((p) => ctx.byField.get(p.f)?.check).filter(Boolean).filter((c) => c.source === 'NPPES');
+  const html = lineHtml('provider', parts, { ...ctx, byField: new Map(), marks: new Map() });
+  if (!html || !checks.length) return html;
+  const off = checks.filter((c) => problem(c.status));
+  if (off.length) return `<span class="v suggest" title="${esc(off.map((c) => c.detail).join('\n'))}">${html}</span>`;
+  return `<span title="${esc(checks[0].detail)}">${html}</span><span class="tick">✓</span>`;
+}
+
+/**
+ * One entity as a card: { head, badge, rows, net, fixes, status }, all HTML. `rows` is the card's body:
+ * blocks of lines split by a rule. `fixes` holds what doesn't fit in a line: why a value fails (an NPI
+ * that's someone else's) and the address editor.
  */
 export function entityCard(kind, entity) {
   const card = CARD[kind];
-  const { values, items, status: checked, marks, formats } = entityChecks(kind, entity);
-  // Values the entity's rows are missing (a ZIP, a billing NPI), each typed in place on the card.
+  const { values, items, status: checked, marks } = entityChecks(kind, entity);
+  const byField = new Map(items.map((i) => [i.f, i]));
+  // Values the entity's rows are missing (a ZIP, a billing NPI), each added in place.
   const blanks = new Map();
   for (const row of entity.rows) {
     for (const i of state.byRow.get(row)?.clean.issues ?? []) if (i.kind === 'missing' && i.field.startsWith(`${kind}.`) && !blanks.has(i.field)) blanks.set(i.field, i);
   }
   const status = blanks.size && (!checked || checked === 'ok' || checked === 'skip') ? 'warn' : checked;
-  const hover = [...items.map((i) => i.acc ? `✓ ${LABEL(i.f)}: accepted from ${i.acc.source}` : `${MARK[i.check.status]} ${LABEL(i.f)}: ${i.check.detail}`),
-    ...formats.map(({ f, issue }) => `✕ ${LABEL(f)}: ${issue.message}`), ...[...blanks.keys()].map((f) => `⚠ ${LABEL(f)}: missing`)].join('\n');
-  // A mark only for a problem (⚠ or ✕): a value is taken as confirmed unless marked.
-  const mark = status && status !== 'ok' && status !== 'skip' ? `<span class="mark ${status}" title="${esc(hover)}">${MARK[status]}</span>` : '';
-  // Changes applied on their own (Census addresses, NPPES legal names): folded under "N changes from …", each with its old value.
-  const auto = items.filter((i) => i.acc?.auto);
-  const key = entity.rows.join(',');
-  const changes = auto.length ? `<li class="auto"><button class="textlink small" data-changes="${key}" title="${esc(auto.map((i) => `${LABEL(i.f)}: ${changeText(i)}`).join('\n'))}">${state.showChanges.has(key) ? '▾' : '▸'} ${plural(auto.length, 'change')} from ${[...new Set(auto.map((i) => i.acc.source))].join(' and ')}</button>` +
-    (state.showChanges.has(key) ? `<ul>${auto.map((i) => `<li><span class="muted">${LABEL(i.f)}:</span> ${esc(changeText(i))} <button class="textlink small" data-undo="${i.f}" data-rows="${key}">undo</button></li>`).join('')}</ul>` : '') + '</li>' : '';
-  const fixes = changes + items.filter((i) => !i.acc?.auto && (i.acc || problem(i.check?.status))).map((i) => {
-    if (i.acc) return `<li><span class="muted">${LABEL(i.f)}:</span> ${esc(i.value)} <span class="muted">accepted</span> <button class="textlink small" data-undo="${i.f}" data-rows="${key}">undo</button></li>`;
-    return problemItem(i.f, i.value, i.check, entity.rows);
-  }).join('') + formats.map(({ f, issue }) => `<li class="fail"><span class="muted">${LABEL(f)}:</span> ${esc(issue.message)} ${editControl(f, entity.rows, values[f], 'edit')}</li>`).join('') +
-    [...blanks.keys()].filter((f) => !ADDRESS.some((a) => f === `${kind}.${a}`)).map((f) => `<li class="warn"><span class="muted">${LABEL(f)}:</span> missing ${editControl(f, entity.rows, '', 'add')}</li>`).join('') +
-    addressFix(kind, entity, values, marks, blanks);
-  const lines = card.lines(values).map((l) => renderLine(l, values, marks)).filter(Boolean);
-  const head = renderLine(card.title(values), values, marks) || lines.shift() || '';
-  const missing = card.missing(values).filter(Boolean);
-  if (missing.length) lines.push(none(missing.join(' · ')));
-  return { mark, head, lines, fixes, status };
+  const ctx = { values, byField, marks, rows: entity.rows, blanks };
+  const editing = state.editingAddress === `${kind}|${entity.rows.join(',')}`;
+  const addr = addressVerdict(kind, entity, values, byField);
+  const rows = card.blocks.map((lines) => {
+    const isAddress = lines.some((l) => Array.isArray(l) && l.some((p) => ADDRESS_PART.test(p.f)));
+    if (isAddress && editing) return '';
+    const html = lines
+      .map((l) => (typeof l === 'function' ? l(values, ctx) : lineHtml(kind, l, isAddress ? addr.ctx(ctx) : ctx))).filter(Boolean).map((l) => `<div>${l}</div>`).join('');
+    if (!html) return '';
+    // An address can always be opened to edit, every part at once (pencil on hover).
+    const pen = isAddress ? `<button class="pen" data-edit-address="${kind}|${entity.rows.join(',')}" title="Edit the address">✎</button>` : '';
+    // The verdict (✓, "not found", the geocoder's address) ends the address's last line.
+    const body = isAddress && addr.after ? (html ? html.replace(/<\/div>$/, `${addr.after}</div>`) : `<div>${addr.after}</div>`) : html;
+    return isAddress ? `<div class="block addr ${addr.cls}" title="${esc(addr.tip)}">${body}${pen}</div>` : `<div class="block">${body}${pen}</div>`;
+  }).filter(Boolean).join('');
+  const fixes = items.filter((i) => !i.acc && i.check.status === 'fail' && i.check.suggestion !== undefined).map((i) => `<li class="fail">${esc(i.check.detail)}</li>`).join('') +
+    (editing ? addressFix(kind, entity, values, marks, blanks) : '');
+  const net = kind === 'billing' ? null : networkOf(entity.rows);
+  const title = kind === 'provider' ? nameHtml(card.title, ctx) : Array.isArray(card.title) ? lineHtml(kind, card.title, ctx) : esc(card.title(values));
+  const head = title || (kind === 'practice' ? '<span class="na" title="No location name in the roster">N/A</span>' : `<span class="none">${kind === 'provider' ? 'No name' : 'No legal name'}</span>`);
+  // Top right: the provider's whole network line; a location only says when it's terminated.
+  const meta = net ? networkMeta(net, { details: kind === 'provider' }) : '';
+  return { head, meta, rows, fixes, status };
 }
 
 // A practice or billing address with a problem in any part (missing, not cleaned, flagged by Census):
@@ -205,7 +335,7 @@ export function problemItem(f, value, c, rows) {
 
 /** Clicks on a card's buttons (Use, undo, changes), wherever the card is drawn. True when handled. */
 export function onCardClick(e, rerender) {
-  const b = e.target.closest('[data-use], [data-undo], [data-changes]');
+  const b = e.target.closest('[data-use], [data-use-many], [data-undo], [data-changes]');
   if (!b) return false;
   e.stopPropagation();
   if (b.dataset.changes) {
@@ -219,17 +349,26 @@ export function onCardClick(e, rerender) {
     run();
     return true;
   }
+  // A whole address at once: every part the source would change.
+  if (b.dataset.useMany) {
+    for (const s of JSON.parse(b.dataset.useMany)) accept(b.dataset.rows.split(',').map(Number), s.f, s.value, s.also, s.source);
+    run();
+    return true;
+  }
+  // "f" or "f1,f2,…": one value or a whole address put back.
   for (const row of b.dataset.rows.split(',').map(Number)) {
     const acc = state.accepted.get(row);
-    if (acc?.get(b.dataset.undo)?.auto) state.declined.add(`${row}|${b.dataset.undo}`);
-    acc?.delete(b.dataset.undo);
-    for (const [f, a] of acc ?? []) if (a.with === b.dataset.undo) acc.delete(f);
+    for (const undo of b.dataset.undo.split(',')) {
+      if (acc?.get(undo)?.auto) state.declined.add(`${row}|${undo}`);
+      acc?.delete(undo);
+      for (const [f, a] of acc ?? []) if (a.with === undo) acc.delete(f);
+    }
   }
   run();
   return true;
 }
 
-// The checks bar on Review: Run checks, sources turned off, and "Use all N from NPPES" for the
+// The checks bar on Review: Re-run checks, sources turned off, and "Use all N from NPPES" for the
 // suggestions not yet accepted (one-at-a-time ones, like taxonomies, excepted).
 export function renderChecksBar() {
   const pending = new Map(); // source → suggestions not yet accepted
@@ -254,7 +393,7 @@ export function renderChecksBar() {
     run();
   };
   const anyOn = state.sources.nppes || state.sources.census;
-  $('run-checks').textContent = state.checking ? 'Checking…' : 'Run checks';
+  $('run-checks').textContent = state.checking ? 'Checking…' : 'Re-run checks';
   $('run-checks').disabled = state.checking || !anyOn;
   // "NPPES: off · Turn on", per source that's off.
   $('sources-off').innerHTML = ['nppes', 'census'].filter((k) => !state.sources[k]).map((k) =>

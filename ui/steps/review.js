@@ -3,7 +3,8 @@ import { counts, isDropped, outputName, toReport } from '../rostermapper.js';
 import { saveAllowed, state, withInputs } from '../state.js';
 import { checkedWith, host, openMap, pickSheet, remember, run, sheetMemo } from '../app.js';
 import { isIgnored, toggleIgnored } from '../results.js';
-import { editControl, entityCard, onCardClick, renderChecksBar, runChecks } from './validate.js';
+import { editControl, entityCard, networkMeta, networkOf, onCardClick, renderChecksBar, runChecks } from './validate.js';
+import { renderPeek, renderToMap } from './top.js';
 // ─── Review: a file's one page ──────────────────────────────
 // Its sheets along the top; providers, locations and billing as a graph or a table, each card carrying
 // its checks (✓, problems highlighted, "Use"); every issue below with its fix; Mapping and Raw data as
@@ -13,8 +14,10 @@ const NONE = { provider: 'No provider', practice: 'No practice location', billin
 
 export function renderReview() {
   const issues = issueGroups();
-  renderHead(issues);
+  renderHead();
   renderSheetTabs();
+  renderPeek();
+  renderToMap();
   renderChecksBar();
   const graph = state.reviewView === 'graph';
   $('graph').hidden = !graph;
@@ -28,20 +31,13 @@ export function renderReview() {
 // A sheet's result: the open one live, another as it was left, or as the run made it.
 const sheetResult = (name) => (name === state.sheet ? state.result : sheetMemo.get(`${state.name}|${name}`)?.result ?? state.files[state.current]?.results?.find((r) => r.sheet === name));
 
-// The file's name and totals across its sheets not ignored, then the open sheet's figures.
-function renderHead(issues) {
+// The file's name and totals across its sheets not ignored.
+function renderHead() {
   $('file-title').textContent = state.name;
   const kept = state.sheets.filter(({ name }) => !isIgnored(state.name, name));
   const all = counts(kept.flatMap(({ name }) => sheetResult(name)?.records ?? []));
   $('file-totals').textContent = [state.sheets.length > 1 && `${plural(kept.length, 'sheet')}${kept.length < state.sheets.length ? ` of ${state.sheets.length}` : ''}`,
     plural(all.rows, 'row'), `${all.movedForward} moved forward`, `${all.leftOut} left out`, `${plural(all.withIssues, 'row')} with issues`].filter(Boolean).join(' · ');
-  const c = counts(state.result.records);
-  const stat = (label, n, cls = '', tip = '') => `<div${cls ? ` class="${cls}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}><dt>${label}</dt><dd>${n}</dd></div>`;
-  // Issues as listed below (one per entity, so fixing one brings it down), not rows with issues.
-  const n = problems(issues);
-  $('sheet-stats').innerHTML = stat('Rows', c.rows) + stat('Moved forward', c.movedForward) + stat('Left out', c.leftOut, c.leftOut ? 'bad' : '') +
-    stat('Issues', n, n ? 'warn' : '', `${plural(c.withIssues, 'row')} with issues`) + stat('Providers', state.kept.providers.length, 'provider') +
-    stat('Locations', state.kept.locations.length, 'practice') + stat('Billing', state.kept.billing.length, 'billing');
 }
 
 // The file's sheets as tabs, each with its row count; × ignores one (left out of Results and the download), ↺ brings it back.
@@ -322,10 +318,12 @@ function showCard(kind, row, { scroll = true } = {}) {
   setTimeout(() => li.classList.remove('flash'), 1600);
 }
 
-// A card's HTML in a table cell or a graph node: title with its mark, detail lines, problems.
+// A card's HTML in a table cell or a graph node: title with the action's badge, its fixed rows, the
+// network line (providers), and what doesn't fit in a row.
 const cardHtml = (kind, e, { fixes = true } = {}) => {
   const c = entityCard(kind, e);
-  return `<b>${c.head} ${c.mark}</b>${c.lines.map((l) => `<span>${l}</span>`).join('')}${fixes && c.fixes ? `<ul class="fixes">${c.fixes}</ul>` : ''}`;
+  return `<div class="card-head"><b class="card-title">${c.head}</b>${c.meta}</div><div class="card-body">${c.rows}</div>` +
+    (fixes && c.fixes ? `<ul class="fixes">${c.fixes}</ul>` : '');
 };
 
 // The table view: one line per unique provider × location × billing combination, with its rows.
@@ -347,9 +345,11 @@ function renderChains() {
     seen.add(`${kind}${i}`);
     return `<td class="${kind}">${cardHtml(kind, list[i], { fixes: first })}</td>`;
   };
-  $('chains').innerHTML = '<tr><th class="provider">Provider</th><th class="practice">Practice location</th><th class="billing">Billing</th><th>Rows</th></tr>' +
-    ([...chains.values()].map((c) => `<tr>${cell('provider', providers, c.p)}${cell('practice', locations, c.l)}${cell('billing', billing, c.b)}` +
-      `<td class="muted">${c.rows.join(', ')}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No rows move forward.</td></tr>');
+  // The network: what these rows ask (TERM marked), from when, as what, and whether listed.
+  const net = (rows) => { const n = networkOf(rows); return `<td class="network">${n.term || n.update ? '' : '<span class="badge add">ADD</span>'}${networkMeta(n)}</td>`; };
+  $('chains').innerHTML = '<tr><th class="provider">Provider</th><th class="practice">Practice location</th><th class="billing">Billing</th><th class="network">Network</th></tr>' +
+    ([...chains.values()].map((c) => `<tr class="${networkOf(c.rows).term === c.rows.length ? 'term' : ''}">${cell('provider', providers, c.p)}${cell('practice', locations, c.l)}${cell('billing', billing, c.b)}` +
+      `${net(c.rows)}</tr>`).join('') || '<tr><td colspan="4" class="muted">No rows move forward.</td></tr>');
 }
 
 // ─── Preview: providers ↔ locations ↔ billing ───────────────
@@ -382,11 +382,9 @@ function renderPreview() {
     const entities = state.kept[LISTS[kind]];
     $(`count-${kind}`).textContent = entities.length;
     $(`list-${kind}`).innerHTML = entities.map((e, i) => {
-      const fields = Object.entries(e.values).map(([f, val]) => `<dt>${esc(f.split('.')[1])}</dt><dd>${esc(val)}</dd>`).join('');
       // The connections line only shows on narrow screens, where there are no lines between cards.
-      return `<li data-kind="${kind}" data-i="${i}">${cardHtml(kind, e)}` +
-        `<span class="links-line">${linkText[kind](i)} · ${plural(e.rows.length, 'row')}${e.issues ? ` · <em class="issues">${plural(e.issues, 'issue')}</em>` : ''}</span>` +
-        `<dl>${fields}<dt>rows</dt><dd title="${esc(e.rows.length > 1 ? `Rows ${e.rows.join(', ')}` : '')}">${plural(e.rows.length, 'row')}</dd></dl></li>`;
+      const term = kind !== 'billing' && networkOf(e.rows).term === e.rows.length;
+      return `<li data-kind="${kind}" data-i="${i}"${term ? ' class="term"' : ''}>${cardHtml(kind, e)}<span class="links-line">${linkText[kind](i)}</span></li>`;
     }).join('') || `<li class="empty"><span class="none">${NONE[kind]}</span></li>`;
   }
   $('graph').querySelectorAll('li[data-kind]').forEach((li) => {
@@ -457,18 +455,20 @@ function drawLinks() {
     const r = li.getBoundingClientRect();
     return [(side === 'right' ? r.right : r.left) - box.left + graph.scrollLeft, r.top + r.height / 2 - box.top + graph.scrollTop];
   };
-  const curve = (from, to) => {
+  const curve = (from, to, cls = '') => {
     if (!from || !to) return '<path/>';
     const [x1, y1] = anchor(from, 'right');
     const [x2, y2] = anchor(to, 'left');
     const mid = (x1 + x2) / 2;
-    return `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}"/>`;
+    return `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}"${cls ? ` class="${cls}"` : ''}/>`;
   };
+  // A provider at a location whose rows all TERM: its line is dashed.
+  const termed = (a, b) => { const rows = a.rows.filter((r) => b.rows.includes(r)); return rows.length && networkOf(rows).term === rows.length ? 'term' : ''; };
   const [p, l, b] = KINDS.map((kind) => [...$(`list-${kind}`).children]);
   const { providerLocations, locationBilling } = state.kept;
   svg.setAttribute('width', graph.scrollWidth);
   svg.setAttribute('height', graph.scrollHeight);
-  svg.innerHTML = providerLocations.map(([pi, li]) => curve(p[pi], l[li])).join('') +
+  svg.innerHTML = providerLocations.map(([pi, li]) => curve(p[pi], l[li], termed(state.kept.providers[pi], state.kept.locations[li]))).join('') +
     locationBilling.map(([li, bi]) => curve(l[li], b[bi])).join('') + '<g class="top"></g>';
   highlight();
 }

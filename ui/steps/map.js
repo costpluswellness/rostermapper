@@ -18,7 +18,7 @@ const DISTINCT = new Set(['npi', 'tin', 'taxonomy', 'dea', 'email', 'url']);
 const valuesOnly = (k) => k.why[0]?.startsWith('values only');
 
 // [{ column, score, why, now (field it holds now) }], best first by baseline score.
-function columnsFor(field, min = PILL_MIN) {
+export function columnsFor(field, min = PILL_MIN) {
   const { mapping } = state.result;
   const holder = new Map(Object.entries(mapping).map(([f, a]) => [a.column, f]));
   const list = state.baseline.columns.flatMap((c) => {
@@ -63,7 +63,7 @@ function setAction(v) {
 
 // Map a column to a field, releasing whatever else claimed the field. A column that another field
 // holds moves over: that field is left empty, not handed the next best column.
-function assign(field, column) {
+export function assign(field, column) {
   if (field === 'network.action_type') setAction(''); // a column's per-row actions replace a set one
   const from = Object.entries(state.result.mapping).find(([f, a]) => f !== field && a.column === column)?.[0];
   if (from) { releaseField(from); delete state.constants[from]; state.cleared.add(from); }

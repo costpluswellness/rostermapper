@@ -30,15 +30,23 @@ export function renderFiles() {
     const c = counts(kept(f).flatMap((r) => r.records));
     return `<small>${c.movedForward} in · <span class="${c.leftOut ? 'bad' : ''}">${c.leftOut} out</span>${c.withIssues ? ` · <span class="warn">${c.withIssues} with issues</span>` : ''}</small>`;
   };
+  // Under each file, its sheets (tabs), each opening at Review; an ignored one struck through.
+  const open = (i) => state.step === 'review' && i === state.current;
+  const sheets = (f, i) => f.status === 'done' && f.results.length > 1
+    ? `<ul class="rail-sheets">${f.results.map((r) => `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${isIgnored(f.name, r.sheet) ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(r.sheet)}"><span class="name">${esc(r.sheet)}</span></a></li>`).join('')}</ul>`
+    : '';
   $('file-list').innerHTML = state.files.map((f, i) =>
-    `<li><a href="#" data-file="${i}"${state.step === 'review' && i === state.current ? ' aria-current="true"' : ''} title="${esc(f.name)}"><span class="name">${esc(f.name)}</span>${line(f)}</a></li>`).join('');
+    `<li><a href="#" data-file="${i}"${open(i) ? ' class="open"' : ''} title="${esc(f.name)}"><span class="name">${esc(f.name)}</span>${line(f)}</a>${sheets(f, i)}</li>`).join('');
 }
 $('file-list').onclick = (e) => {
   const a = e.target.closest('[data-file]');
   if (!a) return;
   e.preventDefault();
-  const f = state.files[+a.dataset.file];
-  openFile(+a.dataset.file, f.results?.find((r) => !isIgnored(f.name, r.sheet))?.sheet);
+  const i = +a.dataset.file;
+  const f = state.files[i];
+  const sheet = a.dataset.sheet ?? f.results?.find((r) => !isIgnored(f.name, r.sheet))?.sheet;
+  if (i === state.current && state.step === 'review' && sheet !== state.sheet) { remember(); return pickSheet(sheet); }
+  openFile(i, sheet);
 };
 
 /** Ignore a sheet, or bring it back. Ignoring the sheet open moves to the file's next one still kept. */
