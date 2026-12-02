@@ -374,7 +374,8 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
  * when the tags and date are taller than the name. */
 .rm .card-head { display: contents; }
 .rm .card-title { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.rm .meta { float: right; margin: 0 0 4px 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+/* Tags and date on one line, top right: the card's lines flow up beside them. */
+.rm .meta { float: right; margin: 0 0 2px 10px; display: flex; flex-direction: row-reverse; align-items: center; gap: 4px; }
 .rm .meta-tags { display: flex; gap: 3px; }
 .rm .meta .date { font: inherit; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; background: none; border: 0; padding: 0 2px; border-radius: 3px; cursor: pointer; }
 .rm .meta button.date:hover { color: inherit; background: var(--panel); text-decoration: underline dotted; }
@@ -411,7 +412,7 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .legend .sugg:hover { background: var(--weak-soft); color: var(--weak); }
 #links path.term { stroke: var(--bad); stroke-dasharray: 4 3; opacity: .7; }
 .chains td.network { white-space: nowrap; }
-.chains td.network .meta { float: none; margin: 2px 0 0; align-items: flex-start; }
+.chains td.network .meta { float: none; margin: 2px 0 0; flex-direction: column; align-items: flex-start; }
 .chains tr.term td { background: color-mix(in srgb, var(--bad) 5%, transparent); }
 .legend { display: inline-flex; gap: 10px; color: var(--muted); }
 .sheet-bar h3 { margin: 0; }
