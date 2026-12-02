@@ -1,9 +1,9 @@
 // Builds the public demo site into demo/_site/ (Netlify publishes it; see netlify.toml):
 //   /                 one page, written in demo/site/home.md, with the before/after story
-//   /playground/      the UI (dist/ui/, so run `pnpm build` first), offering the samples
+//   /app/      the UI (dist/ui/, so run `pnpm build` first), offering the samples
 //   /rosters/         the sample rosters (demo/rosters/)
 // The UI asks its host for `session` and `file`, with the page's query string: _redirects answers
-// playground/session?sample=<file> and playground/file?sample=<file> with that sample. Lookups go to the function
+// app/session?sample=<file> and app/file?sample=<file> with that sample. Lookups go to the function
 // in demo/netlify/functions/. `pnpm demo:serve` serves the result locally the same way.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Marked, type Tokens } from 'marked';
@@ -19,23 +19,23 @@ const samples = JSON.parse(readFileSync(new URL('demo/rosters/manifest.json', ro
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-cpSync(new URL('dist/ui/', root), new URL('playground/', out), { recursive: true });
+cpSync(new URL('dist/ui/', root), new URL('app/', out), { recursive: true });
 mkdirSync(new URL('rosters/', out));
 for (const s of samples) cpSync(new URL(`demo/rosters/${s.file}`, root), new URL(`rosters/${s.file}`, out));
 cpSync(new URL('demo/site/style.css', root), new URL('style.css', out));
 
 // ─── The UI's host routes ───────────────────────────────────
 const offer = samples.map(({ file, title, shows }) => ({ file, title, note: shows.join('; ') }));
-mkdirSync(new URL('playground/sessions/', out));
-writeFileSync(new URL('playground/sessions/index.json', out), JSON.stringify({ home: '../', samples: offer }));
-for (const s of samples) writeFileSync(new URL(`playground/sessions/${s.file}.json`, out), JSON.stringify({ name: s.file, home: '../', samples: offer }));
+mkdirSync(new URL('app/sessions/', out));
+writeFileSync(new URL('app/sessions/index.json', out), JSON.stringify({ home: '../', samples: offer }));
+for (const s of samples) writeFileSync(new URL(`app/sessions/${s.file}.json`, out), JSON.stringify({ name: s.file, home: '../', samples: offer }));
 writeFileSync(new URL('_redirects', out), [
-	'/playground/session  sample=:sample  /playground/sessions/:sample.json  200!',
-	'/playground/session                  /playground/sessions/index.json    200!',
-	'/playground/file     sample=:sample  /rosters/:sample            200!',
-	// The app was at /app/ before /playground/.
-	'/app/*             /playground/:splat  301',
-	'/app               /playground/        301',
+	'/app/session  sample=:sample  /app/sessions/:sample.json  200!',
+	'/app/session                  /app/sessions/index.json    200!',
+	'/app/file     sample=:sample  /rosters/:sample            200!',
+	// The app was at /playground/ for a while.
+	'/playground/*      /app/:splat         301',
+	'/playground        /app/               301',
 	// The docs were pages of their own before the site became one page.
 	'/docs/usage.html   /#cli               301',
 	'/docs/steps.html   /#processing-steps  301',
@@ -49,7 +49,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const slug = (text: string) => text.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
 
 // The page: demo/site/home.md. Its text before the first # heading is the hero (the first paragraph
-// the lede, a link to playground/ the button); each # heading is a section in the sidebar, with its
+// the lede, a link to app/ the button); each # heading is a section in the sidebar, with its
 // ## headings under it. Headings drop a level (the page's h1 is the hero's). A line starting
 // "`<--- gif 1" is where the story goes; other "`<---" lines are placeholders for media still to make.
 type Section = { id: string; title: string; heads: { id: string; text: string; depth: 2 | 3 }[]; body: string };
@@ -159,7 +159,7 @@ function shell(sections: Section[], body: string): string {
 <aside class="side">
   <a class="brand" href="#top">Roster Mapper</a>
   <div class="quick">
-    <a href="playground/">${icon.play} Playground</a>
+    <a href="app/">${icon.play} App</a>
     <a href="${REPO}" target="_blank" rel="noopener">${icon.repo} GitHub</a>
   </div>
   <details class="menu"><summary>Menu</summary></details>
@@ -206,15 +206,15 @@ const STORY_FILE = 'hand-edited.csv';
 const storyData = JSON.stringify(await buildStory(root, STORY_FILE)).replace(/</g, '\\u003c');
 const STORY_JS = readFileSync(new URL('demo/site/story.js', root), 'utf8');
 
-// The hero: the intro's first paragraph is the lede; its links to playground/ become the button.
+// The hero: the intro's first paragraph is the lede; its links to app/ become the button.
 const introParas = intro.split(/\n{2,}/);
-const lede = introParas.find((p) => !/^\[.*\]\(playground\/?\)$/.test(p.trim())) ?? '';
-const tryIt = introParas.map((p) => /^\[(.*)\]\(playground\/?\)$/.exec(p.trim())).find(Boolean);
+const lede = introParas.find((p) => !/^\[.*\]\(app\/?\)$/.test(p.trim())) ?? '';
+const tryIt = introParas.map((p) => /^\[(.*)\]\(app\/?\)$/.exec(p.trim())).find(Boolean);
 const hero = `<section class="hero">
 <h1>Roster Mapper</h1>
 <p class="lede">${marked.parseInline(lede) as string}</p>
 <div class="actions">
-  <a class="btn primary" href="playground/">${icon.play} ${esc(tryIt?.[1] ?? 'Open the Playground')}</a>
+  <a class="btn primary" href="app/">${icon.play} ${esc(tryIt?.[1] ?? 'Open the app')}</a>
 </div>
 </section>`;
 
@@ -225,4 +225,4 @@ const body = (marked.parse(rest) as string).replace(`<p>${STORY_MARK}</p>`, stor
 if (!body.includes('id="story"')) throw new Error('home.md has no `<--- gif 1` line for the story');
 
 writeFileSync(new URL('index.html', out), shell(sections, linkSources(hero + '\n' + body)));
-console.log(`Wrote ${out.pathname}: one page, ${samples.length} sample rosters, the playground.`);
+console.log(`Wrote ${out.pathname}: one page, ${samples.length} sample rosters, the app.`);

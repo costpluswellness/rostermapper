@@ -1,6 +1,6 @@
 RosterMapper is an open-source tool that turns messy provider files into clean change files for your provider directory.
 
-[Try it in the Playground](playground/)
+[Open the app](app/)
 
 # Introduction
 
@@ -8,7 +8,7 @@ RosterMapper is an open-source tool that turns messy provider files into clean c
 
 Load a roster file (`.xlsx`, `.xls` or `.csv`), review the mapped and cleaned entries, and download a clean `.xlsx` change file.
 
-`<--- gif 1 - dropping a file and viewing the graph --->` (open in Playground)
+`<--- gif 1 - dropping a file and viewing the graph --->` (open in the app)
 
 Confirm mapping results and manually override any single column.
 

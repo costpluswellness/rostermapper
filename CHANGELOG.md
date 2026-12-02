@@ -3,7 +3,7 @@
 ## Unreleased
 
 - CLI: one file in a terminal opens the UI with it loaded. `-o`, `--json`, `--steps`, `--why` or the new `--no-ui` keep it in the terminal, as do several files, a folder, and runs outside a terminal (piped, CI)
-- Demo site: the page is written in `demo/site/home.md` (it replaces the inlined docs); the app moved from `/app/` to `/playground/`, and `/app/` redirects there
+- Demo site: the page is written in `demo/site/home.md` (it replaces the inlined docs); the app stays at `/app/`, with `/playground/` redirecting there
 - Schema: `billing.phone` is described as the billing phone number; contract ID and sender email say they're typed at Download (or set with `--contract-id` / `--sender-email`)
 
 - Demo site: one page. The docs (Usage, Processing steps, Data sources, Schema) are sections of the home page, with the sidebar linking to them; the old `/docs/*.html` pages redirect there. The schema leaves out the per-action levels. The hero has one button, Open the app
