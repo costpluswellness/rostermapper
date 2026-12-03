@@ -976,7 +976,7 @@ export const schema: Schema = {
 				"type": "enum",
 				"hidden": true,
 				"description": "Role of this location for the provider",
-				"format": "`Primary`, `Secondary`, `Alternate`",
+				"format": "`Primary` or `Alternate` (a sender's `Secondary` becomes `Alternate`)",
 				"values": [
 					"enum",
 					"text"

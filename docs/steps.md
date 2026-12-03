@@ -63,7 +63,7 @@ Each value is put in its field's format:
 - NPIs become 10 digits, tax IDs `XX-XXXXXXX`, ZIPs 5 digits (leading zeros Excel drops are restored), phones `XXX-XXX-XXXX`
 - States become two-letter codes
 - Yes/No becomes `1`/`0`
-- Provider types become `SPEC`, `PCP`, `BH`, `APP` or `HOSP`; location types `Primary`, `Secondary` or `Alternate`; actions `ADD`, `UPDATE` or `TERM`
+- Provider types become `SPEC`, `PCP`, `BH`, `APP` or `HOSP`; location types `Primary` or `Alternate` (`Secondary` becomes `Alternate`); actions `ADD`, `UPDATE` or `TERM`
 - Names and cities in ALL CAPS or lowercase become Title Case; degrees lose their dots (`M.D.` → `MD`); license, taxonomy and DEA codes become uppercase; emails lowercase
 - PO boxes become `PO Box 123`. A suite left in address line 1 moves to line 2 in Validate, using the street the geocoder matched
 - Values that can be told wrong on their own are flagged: an NPI that fails its check digit, a tax ID prefix the IRS doesn't assign, a taxonomy code not in the [NUCC](https://www.nucc.org/) list (v26.1; `pnpm nucc` refreshes it)

@@ -1,11 +1,11 @@
 // Export: the sheets reviewed and done, from every file, like a cart. Add to Export on a sheet's Review
 // takes it out of the files to review (the rail) and adds its rows here; × drops a file. Each file gets
-// its contract ID here, written into its rows. Export to CSV: one CSV of every row
-// moving forward, each carrying its file, sheet and line.
-import { counts, isDropped, outputName, toCsv } from './rostermapper.js';
+// its contract ID here, written into its rows. Export to CSV (after a confirm): one CSV
+// of every row moving forward, each starting with its source, export time, file and sheet.
+import { counts, isDropped, outputName, recordRows } from './rostermapper.js';
 import { $, download, esc, plural } from './lib.js';
 import { INPUTS, inputsFor, isApproved, sheetKey, state } from './state.js';
-import { checkedWith, dropFile, go, host, openFile, pickSheet, remember, sheetMemo, timestamp } from './app.js';
+import { checkedWith, confirmDrop, go, host, openFile, pickSheet, remember, sheetMemo, timestamp } from './app.js';
 import { isIgnored } from './results.js';
 
 
@@ -93,7 +93,7 @@ export function renderApproved() {
 const folds = new Map();
 
 // The rows as a tree, one line per thing: the provider (action, NPI, name, network tags, date), under it
-// each billing entity it's sent with (name, TIN, NPI, and its address at the right), and under that one
+// each billing entity it's sent with (name, TIN, type 2 NPI, then its address), and under that one
 // line per practice location. The action and date sit on the provider when its rows agree, else on each
 // location. The file and tab are the lines above; each location's rows are on hover.
 const TREE_PROVIDERS = 200;
@@ -133,11 +133,11 @@ function providersHtml(rows) {
     };
     const bill = (bs) => {
       const y = bs[0];
-      const ids = join([v(y, 'billing.tax_id') && `TIN ${v(y, 'billing.tax_id')}`, v(y, 'billing.npi') && `NPI ${v(y, 'billing.npi')}`], ' · ');
+      const ids = join([v(y, 'billing.tax_id') && `TIN ${v(y, 'billing.tax_id')}`, v(y, 'billing.npi') && `TYPE 2 NPI ${v(y, 'billing.npi')}`], ' · ');
       const addr = address(y, 'billing');
-      // The billing address rides on the billing line, at its right, when there is one.
+      // The billing address follows the TIN and type 2 NPI on the billing line, when there is one.
       return `<li class="bill"><span class="name">${esc(v(y, 'billing.legal_name')) || '<span class="muted">No billing name</span>'}</span>${ids ? `<span class="ids">${esc(ids)}</span>` : ''}` +
-        `${addr ? `<span class="baddr" title="Billing address">${esc(addr)}</span>` : ''}<ul>` +
+        `${addr ? `<span class="sep">·</span><span class="baddr" title="Billing address">${esc(addr)}</span>` : ''}<ul>` +
         [...group(bs, (r) => address(r, 'practice')).values()].map(loc).join('') + '</ul></li>';
     };
     return `<li class="prov"><div class="who">${a ? badge(a) : ''}${v(x, 'provider.npi') ? `<span class="npi">NPI ${esc(v(x, 'provider.npi'))}</span>` : ''}` +
@@ -162,7 +162,7 @@ $('step-approved').onclick = (e) => {
   const drop = e.target.closest('[data-drop-file]');
   if (drop) {
     const name = state.files[+drop.dataset.dropFile]?.name;
-    if (name && confirm(`Drop ${name}? Its rows leave Export and this run; drop the file again to bring it back.`)) dropFile(name);
+    if (name) confirmDrop(name);
     return;
   }
   const tab = e.target.closest('[data-drop-sheet]');
@@ -179,11 +179,43 @@ $('step-approved').oninput = (e) => {
 };
 $('step-approved').onchange = (e) => { if (e.target.closest('[data-file-input]')) renderApproved(); };
 
+// The export: one CSV of every row moving forward from every file, contract ID written in. It opens
+// with where it came from and when: `source` (Rostermapper.com) and `exported_at` (local time,
+// YYYY-MM-DD HH:MM:SS), then the file fields; the sheet's line number (`row`) is left out.
+export const SOURCE = 'Rostermapper.com';
+const two = (n) => String(n).padStart(2, '0');
+const stamp = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+const quote = (s) => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+export function exportCsv(records, at = new Date()) {
+  const [head, ...body] = recordRows(records);
+  const keep = head.map((_, k) => k).filter((k) => head[k] !== 'row');
+  const lines = [['source', 'exported_at', ...keep.map((k) => head[k])], ...body.map((r) => [SOURCE, stamp(at), ...keep.map((k) => r[k])])];
+  return lines.map((l) => l.map(quote).join(',')).join('\r\n') + '\r\n';
+}
+const kept = (files) => files.flatMap((x) => x.results.flatMap((r) => r.records.filter((rec) => !isDropped(rec))));
+
+// Export to CSV asks first: how many rows from how many files and sheets, the file's name, and any
+// file without a contract ID. Export in the dialog saves it.
 $('download-approved').onclick = () => {
   const files = approvedFiles();
-  // One CSV: every row moving forward from every file, each with its file, sheet and line, contract ID written in.
-  const rows = files.flatMap((x) => x.results.flatMap((r) => r.records.filter((rec) => !isDropped(rec))));
-  if (rows.length) download(toCsv(rows), 'text/csv', downloadName(files));
+  const rows = kept(files);
+  if (!rows.length) return;
+  const sheets = files.reduce((n, x) => n + x.results.length, 0);
+  const left = counts(files.flatMap((x) => x.results.flatMap((r) => r.records))).leftOut;
+  const noContract = files.filter((x) => !inputsFor(x.file)['network.contract_id']).length;
+  $('export-summary').innerHTML = `<b>${plural(rows.length, 'row')}</b> from ${plural(files.length, 'file')} (${plural(sheets, 'sheet')})` +
+    (left ? ` · <span class="bad">${left} left out</span>` : '');
+  $('export-note').textContent = !noContract ? '' : noContract === files.length ? 'No contract ID typed (optional).' : `${noContract} of ${plural(files.length, 'file')} have no contract ID (optional).`;
+  $('export-note').hidden = !noContract;
+  $('export-name').textContent = downloadName(files);
+  $('export-dialog').returnValue = '';
+  $('export-dialog').showModal();
+};
+$('export-dialog').onclose = () => {
+  if ($('export-dialog').returnValue !== 'export') return;
+  const files = approvedFiles();
+  const rows = kept(files);
+  if (rows.length) download(exportCsv(rows), 'text/csv', downloadName(files));
 };
 
 // What a host gets from Send: per sheet approved, what the workbook holds as data. Records are every

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Standardize: location types are `Primary` or `Alternate` only; `Secondary` (and `Sec`, `S`, `A`) becomes `Alternate`
+- UI: Export to CSV asks first (rows, files, sheets, files without a contract ID, the file name). Each row starts with `source` (Rostermapper.com) and `exported_at` (local time); the `row` column is left out of this export
+- UI: "All fields" is View mapping; each field picks its column from one dropdown (likely columns first, then the rest), which offers only columns no other field holds, plus "no column" and "Type a value for every row…". Each file in the rail has × to remove it
 - Map: database-extract abbreviations (`NM`, `MID`, `SVC`, `CD`, `RSN`, `DESC`) are read as name, middle, service, code, reason, description; a column of 9-digit ZIPs under a ZIP header maps (they look like TINs, and were penalized as one)
 - UI: Mapping warns about an address with a street but no city, state or ZIP (whatever the action), and lists columns with data that no field takes
 - UI: Export's button is Export to CSV (one CSV of every row moving forward); × drops a file from Export and the run, or leaves a tab out. Only the main pane scrolls; header, rail and status bar stay put (the whole page scrolls on narrow screens)

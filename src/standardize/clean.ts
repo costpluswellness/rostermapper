@@ -174,10 +174,10 @@ const providerType = choice('a provider type', [
 	[/^(bh|behavioral health|behavioral)$/, 'BH'],
 ]);
 
-const locationType = choice('Primary, Secondary or Alternate', [
+// Two location types only: Primary, or Alternate for every other location (a sender's "Secondary" too).
+const locationType = choice('Primary or Alternate', [
 	[/^(primary|prim|p)$/, 'Primary'],
-	[/^(secondary|second|sec|s)$/, 'Secondary'],
-	[/^(alternate|alt|additional|additional office|third|fourth|fifth|sixth)$/, 'Alternate'],
+	[/^(alternate|alt|a|secondary|second|sec|s|additional|additional office|third|fourth|fifth|sixth)$/, 'Alternate'],
 ]);
 
 // Some files answer yes/no questions with the category instead: "Primary" for is-primary, "PCP" for is-PCP.
@@ -288,7 +288,7 @@ const RULES = new Map<Cleaner, string>([
 	[isPrimary, 'Yes/No becomes 1/0'],
 	[isPcp, 'Yes/No becomes 1/0'],
 	[providerType, 'Becomes SPEC, PCP, BH, APP or HOSP'],
-	[locationType, 'Becomes Primary, Secondary or Alternate'],
+	[locationType, 'Becomes Primary or Alternate (Secondary becomes Alternate)'],
 	[degree, 'Dots removed: M.D. becomes MD'],
 	[suffix, 'Dots removed'],
 	[email, 'Becomes lowercase'],

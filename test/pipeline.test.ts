@@ -212,3 +212,15 @@ test('map: database-extract headers (NM, MID, SVC, CD, RSN, DESC) and 9-digit ZI
 	assert.equal(r.mapping['network.note']?.column, 7);
 	assert.equal(r.mapping['billing.tax_id']?.column, 4);
 });
+
+test('standardize: location type is Primary or Alternate; Secondary becomes Alternate', () => {
+	const rows = [
+		['NPI', 'First Name', 'Last Name', 'Location Type'],
+		['1999990009', 'Jane', 'Doe', 'Primary'],
+		['1999990009', 'Jane', 'Doe', 'Secondary'],
+		['1999990009', 'Jane', 'Doe', 'sec'],
+		['1999990009', 'Jane', 'Doe', 'Alt'],
+	];
+	const r = automap(rows, { sheetName: 'Sheet1' });
+	assert.deepEqual(r.records.map((x) => x.values['network.location_type']), ['Primary', 'Alternate', 'Alternate', 'Alternate']);
+});

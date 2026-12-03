@@ -87,6 +87,12 @@
 .rm-rail ul, .rm-rail ol { list-style: none; margin: 0; padding: 0; }
 .rm-rail a { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-left: 2px solid transparent; border-radius: 0 4px 4px 0; color: inherit; text-decoration: none; cursor: pointer; }
 .rm-rail a .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* × on a file in the rail, on hover: removes it from the run. */
+.rm-rail li > a { position: relative; }
+.rm-rail a > .file-x { position: absolute; top: 3px; right: 4px; padding: 0 4px; color: var(--muted); visibility: hidden; font-size: 14px; line-height: 1.2; }
+.rm-rail a:hover > .file-x { visibility: visible; }
+.rm-rail a > .file-x:hover { color: var(--bad); }
+.rm-rail li > a:hover .name { padding-right: 16px; }
 .rm-rail .rail-new { margin-bottom: 2px; color: var(--accent); font-weight: 600; }
 .rm-rail h4 span { font-weight: 400; letter-spacing: 0; }
 .rm-rail a:hover { background: var(--panel); }
@@ -201,28 +207,21 @@ td.nowrap { white-space: nowrap; }
 .fieldset tr > td.cands { width: 100%; max-width: 0; text-align: left; } /* beats td:last-child above */
 .fieldset td.cands .values { max-width: 100%; }
 .fieldset td.cands .values.bad { color: var(--bad); }
+/* A field's column: one dropdown; a field with nothing in it is muted, a required one red. */
+.rm .fieldset select.field-col { font-size: 12.5px; padding: 2px 6px; max-width: 24rem; width: 100%; }
+.rm .fieldset select.field-col.none { color: var(--muted); }
+.rm .fieldset tr.missing-required select.field-col { border-color: var(--bad); }
+.rm .fieldset .editor { display: inline-flex; align-items: center; gap: 8px; }
 .fieldset .ent { color: var(--ink-kind); opacity: .75; }
 .fieldset b { font-weight: 600; }
 .fieldset .values { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .fieldset tr.missing-required td, .fieldset tr.missing-required td b { color: var(--bad); }
 .fieldset tr.empty td b { color: var(--muted); font-weight: 500; }
-.fieldset tr:hover .pill.any, .fieldset tr.missing-required .pill.any, .fieldset tr.empty .pill.any { visibility: visible; }
-.pills { display: flex; flex-wrap: nowrap; overflow: hidden; align-items: center; gap: 4px; }
-.pills.open { flex-wrap: wrap; }
-.pills .pill { flex-shrink: 0; }
 .rm :is(.pill, .chip) { font-size: 12px; line-height: 18px; border: 1px solid var(--rule); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
 .rm :is(.pill, .chip):hover { color: inherit; border-color: var(--muted); }
 .pill .lt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; opacity: .6; margin-right: 5px; }
 .pill .sc { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .55; margin-left: 6px; }
-.rm .pill.on { background: var(--bg-kind); border-color: var(--ink-kind); color: inherit; cursor: default; }
-.pill .x { display: none; margin-left: 6px; color: var(--muted); cursor: pointer; }
-.pill.on:hover .x { display: inline; }
-.pill .x:hover { color: var(--bad); }
-.rm .pill:is(.more, .any, .pen) { padding: 0 7px; }
-.pill.any { visibility: hidden; }
 .pill.hint { margin-left: -2px; }
-.pill.value { cursor: pointer; }
-.rm .pill.nodata, .rm .pill.nodata:hover, .rm .pill.on.nodata { font-style: italic; color: var(--weak); }
 /* Map: the input for one value for every row, in place of the value pill while editing */
 .rm .const { font-size: 12px; line-height: 18px; color: inherit; background: transparent; border: 0; border-bottom: 1px dashed var(--ink-kind); border-radius: 0; padding: 0 2px; width: 12em; flex-shrink: 0; }
 .const::placeholder { color: var(--muted); }
@@ -313,8 +312,13 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 /* Mapping and Raw data: dialogs over the file's page */
 .rm dialog.rm-dialog { width: min(1180px, 94vw); max-height: 90vh; padding: 0 1.25rem 1.25rem; border: 1px solid var(--rule); border-radius: .75rem; background: var(--bg); color: inherit; box-shadow: 0 10px 40px rgb(0 0 0 / .15); }
 .rm dialog.rm-dialog::backdrop { background: rgb(0 0 0 / .3); }
+.rm dialog.export-dialog { width: min(30rem, 94vw); }
+.export-dialog p { margin: .5rem 0; }
+.export-dialog .bad { color: var(--bad); }
+.export-dialog .dialog-foot { position: static; padding-bottom: 0; }
 .dialog-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 0; margin-bottom: 8px; background: var(--bg); border-bottom: 1px solid var(--rule); }
 .dialog-bar form { margin: 0; }
+.dialog-bar form.nav-right { margin-left: auto; } /* Done or Close sits in the top-right corner */
 #raw-dialog .scroll { max-height: 70vh; }
 
 /* Review: table of provider × location × billing, and the same links as a graph */
@@ -545,7 +549,8 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .export-tree li.bill > ul { flex-basis: 100%; }
 .export-tree li.bill > .name { color: var(--billing-ink); }
 .export-tree .ids { margin-left: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.export-tree .baddr { margin-left: auto; padding-left: 12px; color: var(--muted); font-size: 12px; }
+.export-tree .baddr { color: var(--muted); font-size: 12px; }
+.export-tree li.bill > .sep { margin: 0 6px; color: var(--muted); font-size: 12px; }
 .export-tree li.loc { display: flex; align-items: baseline; gap: 6px; }
 .export-tree .kind { width: 4.5em; flex: none; color: var(--muted); font-size: 11px; }
 .export-tree li.loc .addr { color: var(--practice-ink); }

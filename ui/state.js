@@ -13,7 +13,6 @@ export const state = {
   cleared: new Set(), // Map: fields set to "no column" here; matching leaves them empty
   constants: {}, // Map: field → one value for every row, set from the "…" dropdown instead of a column
   editingConst: null, // Map: the field whose value pill is an input right now
-  expandedRows: new Set(), // Map: fields whose row shows every candidate pill, wrapped
   result: null, raw: null, entities: null, selected: null, hovered: null,
   openFamilies: new Set(), // Map: folded groups of numbered columns the user opened
   showHidden: new Set(), // Map: entities whose hidden fields are shown

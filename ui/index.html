@@ -108,7 +108,7 @@
     </section>
     <section class="block" id="map-block">
       <h3><button type="button" id="open-map-head" class="head-link" title="See and change every field's column">Mapping</button> <span id="map-caption" class="muted normal small"></span>
-        <button type="button" id="open-map" class="textlink small" title="Every field and the column that fills it">All fields</button></h3>
+        <button type="button" id="open-map" class="textlink small" title="Every field and the column that fills it; change any of them">View mapping</button></h3>
       <div class="scroll to-map"><table id="to-map"></table></div>
     </section>
   </div>
@@ -159,7 +159,7 @@
     <span id="edits-note" class="muted small"></span>
     <button type="button" id="clear-edits" class="textlink" hidden>Undo changes</button>
     <button type="button" id="download-mapping" class="textlink">Download mapping file</button>
-    <form method="dialog" class="nav-right"><button>Done</button></form></header>
+    <form method="dialog" class="nav-right"><button class="primary">Done</button></form></header>
   <div id="mapped" class="fieldsets"></div>
   <details class="unmapped">
     <summary id="unmapped-title">Columns not mapped</summary>
@@ -183,6 +183,17 @@
   <div id="raw-wrap" class="scroll"><table id="raw"></table></div>
 </dialog>
 
+<!-- Export to CSV, confirmed: what goes in it and its name; Export saves it. -->
+<dialog id="export-dialog" class="rm-dialog export-dialog" aria-labelledby="export-title">
+  <form method="dialog">
+    <header class="dialog-bar"><b id="export-title">Export to CSV</b></header>
+    <p id="export-summary"></p>
+    <p id="export-note" class="warn small" hidden></p>
+    <p class="muted small">Saved as <span id="export-name"></span>. Each row starts with its source (Rostermapper.com), when it was exported, its file and sheet.</p>
+    <footer class="dialog-foot"><button value="cancel">Cancel</button><button value="export" class="primary" autofocus>Export</button></footer>
+  </form>
+</dialog>
+
 <!-- How it works: one dialog for every step; the current step's section is marked. -->
 <dialog id="how-dialog">
   <h2>How Roster Mapper works</h2>
@@ -192,7 +203,7 @@
     <li>The header row is found automatically. To change it, open <b>Raw data</b> on a file and click another row.</li>
     <li>The action (ADD, UPDATE or TERM) comes from an action column, then the sheet name, then the file name. Set it under the drop to override that.</li>
     <li><b>Look up</b>: what leaves this browser. NPPES gets each NPI, the Census geocoder each practice and billing address.</li>
-    <li>A default effective date (or any value for every row) is set on a file's <b>Mapping</b>: "…" on the field. A contract ID (optional) is typed per file on <b>Export</b>.</li></ul></section>
+    <li>A default effective date (or any value for every row) is set on a file's <b>View mapping</b>: "Type a value for every row…" in the field's dropdown. A contract ID (optional) is typed per file on <b>Export</b>.</li></ul></section>
   <section data-how="results"><h3>Results</h3><ul>
     <li>The same tables as the workbook the command line writes: each sheet's counts, the mapping (each column, its field and why), every issue, and every row left out and why.</li>
     <li><b>Add all to Export</b> moves every sheet still to review to Export at once.</li></ul></section>
@@ -200,7 +211,7 @@
     <li>On a file's Review, <b>Add to Export</b> moves the sheet open here and opens the next one to review. × on a file drops it from Export and the run; × on a tab leaves that tab out. Export sits at the foot of the sidebar, with the number of sheets in it.</li>
     <li>The rows show as a tree: each provider, and under it each billing entity and practice location it's sent with, with the action and date.</li>
     <li>Type each file's contract ID (optional); it's written into its rows.</li>
-    <li><b>Export to CSV</b>: one CSV of every row moving forward from everything in Export. Every row carries its file, sheet, action, category and line in the roster.</li></ul></section>
+    <li><b>Export to CSV</b> shows what the CSV will hold (rows, files, sheets, any file without a contract ID) and its name; <b>Export</b> saves it. One CSV of every row moving forward from everything in Export: each row starts with its source (Rostermapper.com) and when it was exported, then its file, sheet, action and category.</li></ul></section>
   <section data-how="transform"><h3>AI transform <span class="rm-soon">soon</span></h3><ul>
     <li>Some rosters don't fit one row per provider and location. AI can detect and make these transformations. Example transformations:
       <ul>
@@ -213,7 +224,7 @@
     <li><b>Normalize headers:</b> lowercase them and remove underscores, so <code>PROV_FIRST_NM</code> → <code>prov first nm</code>, then apply any vocabulary transformations.</li>
     <li><b>Detect value types:</b> profile each column's values (digit checks and patterns) as NPI, TIN, date, phone, ZIP, state and so on.</li>
     <li><b>Match to fields:</b> compare each column's name with every field's aliases in <code>schema/fields.yaml</code> and give each field its best-scoring column. See the <a href="https://github.com/costpluswellness/rostermapper/blob/main/docs/canonical_fields.md" target="_blank" rel="noopener">data dictionary</a>.</li>
-    <li>Open <b>Mapping</b> on a file to click another column for a field, or set one value for every row. Save your choices as a mapping file for the next roster from this sender.</li></ul></section>
+    <li>Open <b>View mapping</b> on a file to pick a field's column from its dropdown (only columns no other field holds; set that field to "no column" first to move one), or type one value for every row. Save your choices as a mapping file for the next roster from this sender.</li></ul></section>
   <section data-how="standardize"><h3>Standardizing</h3><ul>
     <li>Transform column values to standard formats:
       <ul>

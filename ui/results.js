@@ -5,7 +5,7 @@
 import { counts, issueRows, leftOutRows, mappingRows } from './rostermapper.js';
 import { $, esc, plural } from './lib.js';
 import { isApproved, state } from './state.js';
-import { go, openFile, pickSheet, remember, runFiles } from './app.js';
+import { confirmDrop, go, openFile, pickSheet, remember, runFiles } from './app.js';
 import { approveAll, approvedFiles, toReview } from './approved.js';
 
 const MAX = 500; // rows drawn per tab; the workbooks hold every one
@@ -45,13 +45,17 @@ export function renderFiles() {
         `<span class="x" data-ignore="${esc(r.sheet)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and Export'}">${off ? '↺' : '×'}</span></a></li>`;
     }).join('')}</ul>`
     : '';
+  // × (on hover) removes the file from the run, wherever it is.
+  const x = (f) => `<span class="x file-x" data-remove="${esc(f.name)}" title="${esc(`Remove ${f.name}`)}" role="button" aria-label="Remove ${esc(f.name)}">×</span>`;
   $('file-list').innerHTML = staged.map(({ f, i }) =>
-    `<li><a href="#" data-file="${i}"${open(i) ? ' class="open"' : ''} title="${esc(f.name)}"><span class="name">${esc(f.name)}</span>${line(f)}</a>${sheets(f, i)}</li>`).join('');
+    `<li><a href="#" data-file="${i}"${open(i) ? ' class="open"' : ''} title="${esc(f.name)}"><span class="name">${esc(f.name)}</span>${line(f)}${x(f)}</a>${sheets(f, i)}</li>`).join('');
 }
 $('file-list').onclick = (e) => {
   const a = e.target.closest('[data-file]');
   if (!a) return;
   e.preventDefault();
+  const rm = e.target.closest('[data-remove]');
+  if (rm) return confirmDrop(rm.dataset.remove);
   const i = +a.dataset.file;
   const f = state.files[i];
   const x = e.target.closest('[data-ignore]');
@@ -72,7 +76,7 @@ function renderApprovedRail() {
   $('approved-count').textContent = sheets;
   $('approved-count').title = sheets ? `${plural(sheets, 'sheet')} · ${plural(rows(files.flatMap((x) => x.results)), 'row')} moving forward` : 'Nothing added yet';
   $('approved-list').innerHTML = files.map(({ file, i, results }) =>
-    `<li><a href="#" data-approved-file title="${esc(`${file}\nOpen Export`)}"${state.step === 'approved' ? ' class="open"' : ''}><span class="name">${esc(file)}</span><small>${plural(rows(results), 'row')}</small></a>` +
+    `<li><a href="#" data-approved-file title="${esc(`${file}\nOpen Export`)}"${state.step === 'approved' ? ' class="open"' : ''}><span class="name">${esc(file)}</span><small>${plural(rows(results), 'row')}</small><span class="x file-x" data-remove="${esc(file)}" title="${esc(`Remove ${file}`)}" role="button" aria-label="Remove ${esc(file)}">×</span></a>` +
     (state.files[i].results.length > 1 ? `<ul class="rail-sheets">${results.map((r) => `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}"${state.step === 'review' && i === state.current && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(`${r.sheet}: in Export. Open it`)}"><span class="name">${esc(r.sheet)}</span><small>${rows([r])}</small></a></li>`).join('')}</ul>` : '') +
     '</li>').join('');
 }
@@ -80,6 +84,8 @@ $('approved-list').onclick = (e) => {
   const a = e.target.closest('a');
   if (!a) return;
   e.preventDefault();
+  const rm = e.target.closest('[data-remove]');
+  if (rm) return confirmDrop(rm.dataset.remove);
   remember();
   if (a.dataset.file === undefined) return go('approved');
   const i = +a.dataset.file;
