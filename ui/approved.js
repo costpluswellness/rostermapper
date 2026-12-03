@@ -60,15 +60,14 @@ export function renderApproved() {
   if (!sheets) return;
   $('download-name').textContent = downloadName(files);
 
-  // One tree: each file (contract ID, its counts), each of its tabs (action, counts, send
-  // back), and under each tab its providers. × on a file drops it; on a tab, leaves the tab out. Files and
+  // One tree: each file (contract ID, its counts), each of its sheets ("Sheet" and its name, counts, ×),
+  // and under each sheet its providers. × on a file drops it; on a tab, leaves the tab out. Files and
   // tabs fold; with more than three files, files start folded.
   const input = (file, [id, label, type]) => `<input type="${type}" data-file-input="${id}" data-file="${esc(file)}" value="${esc(inputsFor(file)[id] ?? '')}" placeholder="${label}" aria-label="${label} for ${esc(file)}" title="${label}: written into every row of this file" autocomplete="off" spellcheck="false">`;
   const tally = (records) => { const n = counts(records); return `<span class="tally">${plural(n.movedForward, 'row')}${n.leftOut ? ` · <span class="bad">${n.leftOut} left out</span>` : ''}</span>`; };
   // × drops a file from Export and the run; on a tab, leaves that tab out (ignored, as × in the rail).
   const dropX = (i, file) => `<button type="button" class="drop-x" data-drop-file="${i}" title="${esc(`Drop ${file} from Export and this run`)}" aria-label="Drop ${esc(file)}">×</button>`;
   const dropTab = (file, sheet) => `<button type="button" class="drop-x" data-drop-sheet="${esc(sheetKey(file, sheet))}" title="${esc(`Leave ${sheet} out of Export`)}" aria-label="Leave ${esc(sheet)} out">×</button>`;
-  const badge = (a) => `<span class="badge ${esc(a.toLowerCase())}">${esc(a)}</span>`;
   const fold = (key, open) => `<button type="button" class="fold" data-fold="${esc(key)}" aria-expanded="${open}" title="${open ? 'Fold' : 'Unfold'}">${open ? '▾' : '▸'}</button>`;
   const isOpen = (key, byDefault) => folds.get(key) ?? byDefault;
   const kept = (r) => r.records.filter((rec) => !isDropped(rec));
@@ -84,7 +83,7 @@ export function renderApproved() {
     return `<li class="file-node">${head}<ul class="sheets">${results.map((r) => {
       const sKey = `s|${sheetKey(file, r.sheet)}`;
       const sOpen = isOpen(sKey, true);
-      return `<li class="sheet-node"><div class="node-line sheet-line">${fold(sKey, sOpen)}${badge(r.action.action)}<span class="sheet">${esc(r.sheet)}</span>${tally(r.records)}${dropTab(file, r.sheet)}</div>` +
+      return `<li class="sheet-node"><div class="node-line sheet-line">${fold(sKey, sOpen)}<span class="sheet"><span class="label">Sheet</span> ${esc(r.sheet)}</span>${tally(r.records)}${dropTab(file, r.sheet)}</div>` +
         (sOpen ? `<ul class="providers">${providersHtml(kept(r))}</ul>` : '') + '</li>';
     }).join('')}</ul></li>`;
   }).join('');

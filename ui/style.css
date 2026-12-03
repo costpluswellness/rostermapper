@@ -517,6 +517,7 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .export-tree .node-line > :not(.file) { flex: none; }
 .export-tree .sheet-line { padding: 4px 4px 2px 18px; }
 .export-tree .sheet-line .sheet { font-weight: 600; font-size: 12.5px; }
+.export-tree .sheet-line .label { font-weight: 400; color: var(--muted); }
 .export-tree .tally { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .export-tree .tally .bad { color: var(--bad); }
 .export-tree .inputs { display: inline-flex; gap: 6px; margin-left: auto; }
