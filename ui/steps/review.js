@@ -9,7 +9,7 @@ import { approveOpen } from '../approved.js';
 // ─── Review: a file's one page ──────────────────────────────
 // Its sheets along the top; providers, locations and billing as a graph or a table, each card carrying
 // its checks (✓, problems highlighted, "Use"); every issue below with its fix; Mapping and Raw data as
-// dialogs; Approve for the sheet open (see approved.js).
+// dialogs; Add to Export for the sheet open (see approved.js).
 export const KIND_LABEL = { missing: 'missing', format: 'invalid', invalid: 'per source', warning: 'check', default: 'note' };
 const NONE = { provider: 'No provider', practice: 'No practice location', billing: 'No billing' };
 
@@ -34,11 +34,11 @@ const sheetResult = (name) => (name === state.sheet ? state.result : sheetMemo.g
 // The file's name and totals across its sheets not ignored.
 function renderHead() {
   $('file-title').textContent = state.name;
-  // Approve moves the sheet open to Approved; on a sheet already there (opened from Results or Approved) it sends it back.
+  // Add to Export moves the sheet open to Export; on a sheet already there (opened from Results or Export) it sends it back.
   const done = isApproved(state.name, state.sheet);
-  $('approve').textContent = done ? 'Approved ✓' : state.sheets.length > 1 ? 'Approve sheet' : 'Approve';
+  $('approve').textContent = done ? 'In Export ✓' : 'Add to Export';
   $('approve').classList.toggle('primary', !done);
-  $('approve').title = done ? 'Approved. Click to move it back to the files to review' : `Move ${state.sheets.length > 1 ? 'this sheet' : 'this file'}'s rows to Approved and open the next to review`;
+  $('approve').title = done ? 'In Export. Click to move it back to the files to review' : `Move ${state.sheets.length > 1 ? 'this sheet' : 'this file'}'s rows to Export and open the next to review`;
   const kept = state.sheets.filter(({ name }) => !isIgnored(state.name, name));
   const all = counts(kept.flatMap(({ name }) => sheetResult(name)?.records ?? []));
   $('file-totals').textContent = [state.sheets.length > 1 && `${plural(kept.length, 'sheet')}${kept.length < state.sheets.length ? ` of ${state.sheets.length}` : ''}`,
@@ -272,8 +272,10 @@ function renderPreview() {
     $(`count-${kind}`).textContent = entities.length;
     $(`list-${kind}`).innerHTML = entities.map((e, i) => {
       // The connections line only shows on narrow screens, where there are no lines between cards.
-      const term = kind !== 'billing' && networkOf(e.rows).term === e.rows.length;
-      return `<li data-kind="${kind}" data-i="${i}"${term ? ' class="term"' : ''}>${cardHtml(kind, e)}<span class="links-line">${linkText[kind](i)}</span></li>`;
+      const term = kind === 'provider' && networkOf(e.rows).term === e.rows.length;
+      // A location's "primary" tag, shown while one of its providers is highlighted (see highlight()).
+      const primary = kind === 'practice' ? '<span class="meta primary-slot" hidden><span class="tag primary">primary</span></span>' : '';
+      return `<li data-kind="${kind}" data-i="${i}"${term ? ' class="term"' : ''}>${primary}${cardHtml(kind, e)}<span class="links-line">${linkText[kind](i)}</span></li>`;
     }).join('') || `<li class="empty"><span class="none">${NONE[kind]}</span></li>`;
   }
   $('graph').querySelectorAll('li[data-kind]').forEach((li) => {
@@ -318,6 +320,7 @@ function highlight() {
     li.classList.toggle('lit', !!lit?.[li.dataset.kind].has(+li.dataset.i));
     li.classList.toggle('selected', state.selected?.kind === li.dataset.kind && state.selected.i === +li.dataset.i);
   });
+  markPrimary(focus?.kind === 'provider' ? lit.practice : null, focus);
   const svg = $('links');
   const { providerLocations, locationBilling } = state.kept;
   const on = [];
@@ -330,6 +333,24 @@ function highlight() {
   // Raise lit lines above the rest (SVG draws in document order).
   const top = svg.querySelector('g.top');
   top?.replaceChildren(...on.map((path) => path.cloneNode()));
+}
+
+// A provider highlighted: its primary location gets a "primary" tag, from the rows they share
+// (is_primary_location 1, or location_type Primary). An NPI has one primary location: when the roster
+// marks more than one, each is tagged as a problem.
+const isPrimaryRow = (r) => { const v = state.byRow.get(r)?.clean.values ?? {}; return v['network.is_primary_location'] === '1' || v['network.location_type'] === 'Primary'; };
+function markPrimary(locations, focus) {
+  const provider = locations && state.kept.providers[focus.i];
+  const primary = !provider ? [] : [...locations].filter((l) => state.kept.locations[l].rows.some((r) => provider.rows.includes(r) && isPrimaryRow(r)));
+  $('graph').querySelectorAll('li[data-kind="practice"]').forEach((li) => {
+    const slot = li.querySelector('.primary-slot');
+    if (!slot) return;
+    const on = primary.includes(+li.dataset.i);
+    slot.hidden = !on;
+    const tag = slot.firstElementChild;
+    tag.classList.toggle('bad', primary.length > 1);
+    tag.title = primary.length > 1 ? `${primary.length} locations are marked primary for this provider: an NPI has one primary location` : 'This provider\'s primary location';
+  });
 }
 
 // Curves from the right edge of each card to the left edge of the card it connects to,

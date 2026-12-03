@@ -1,7 +1,7 @@
 // Results: what a run did to every file, as the CLI's workbook tells it. The tabs are the workbook's
 // tables (see export/tables.ts), across every file: Sheets (one line per sheet, with its workbook),
 // Mapping, Issues and Left out. Each file opens in the steps from here, to see or change what happened;
-// Approve all moves every sheet still to review to Approved, where the download is.
+// Add all to Export moves every sheet still to review to Export, where the download is.
 import { counts, issueRows, leftOutRows, mappingRows } from './rostermapper.js';
 import { $, esc, plural } from './lib.js';
 import { isApproved, state } from './state.js';
@@ -16,7 +16,7 @@ let filter = '';
 export const isIgnored = (file, sheet) => state.ignored.has(`${file}|${sheet}`);
 const kept = (f) => (f.results ?? []).filter((r) => !isIgnored(f.name, r.sheet));
 
-/** The rail: Approved's row count, and the files to review: each file's name and how its run went (sheets ignored left out). */
+/** The rail: Export's sheet count, and the files to review: each file's name and how its run went (sheets ignored left out). */
 export function renderFiles() {
   renderApprovedRail();
   const status = (f) => {
@@ -25,10 +25,9 @@ export function renderFiles() {
     const c = counts(toReview(f).flatMap((r) => r.records));
     return `${c.movedForward} in · ${c.leftOut} out`;
   };
-  // A file whose every sheet is approved has nothing left to review: it's on Approved only.
+  // A file whose every sheet is in Export has nothing left to review: it's under Export only.
   const staged = state.files.map((f, i) => ({ f, i })).filter(({ f }) => f.status !== 'done' || toReview(f, true).length);
   $('rail-files').hidden = !staged.length;
-  $('file-count').textContent = staged.length > 1 ? staged.length : '';
   // One line per file: its name (in full on hover), and under it how it went: rows in, rows out (in red when any).
   const line = (f) => {
     if (f.status !== 'done') return `<small class="${f.status === 'error' ? 'bad' : ''}">${esc(status(f))}</small>`;
@@ -37,13 +36,13 @@ export function renderFiles() {
   };
   // Under each file, its sheets still to review (tabs), each opening at Review; an ignored one struck through.
   const open = (i) => state.step === 'review' && i === state.current;
-  // Each sheet's row count, and × (↺ once ignored) to leave it out of Results and Approved.
+  // Each sheet's row count, and × (↺ once ignored) to leave it out of Results and Export.
   const sheets = (f, i) => f.status === 'done' && (f.results.length > 1 || toReview(f, true).length < f.results.length)
     ? `<ul class="rail-sheets">${toReview(f, true).map((r) => {
       const off = isIgnored(f.name, r.sheet);
-      return `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${off ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(off ? `${r.sheet}: ignored, left out of Results and Approved` : r.sheet)}">` +
+      return `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}" class="${off ? 'ignored' : ''}"${open(i) && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(off ? `${r.sheet}: ignored, left out of Results and Export` : r.sheet)}">` +
         `<span class="name">${esc(r.sheet)}</span><small>${r.records.length}</small>` +
-        `<span class="x" data-ignore="${esc(r.sheet)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and Approved'}">${off ? '↺' : '×'}</span></a></li>`;
+        `<span class="x" data-ignore="${esc(r.sheet)}" title="${off ? 'Bring this sheet back' : 'Ignore this sheet: leave it out of Results and Export'}">${off ? '↺' : '×'}</span></a></li>`;
     }).join('')}</ul>`
     : '';
   $('file-list').innerHTML = staged.map(({ f, i }) =>
@@ -62,16 +61,19 @@ $('file-list').onclick = (e) => {
   openFile(i, sheet);
 };
 
-// The rail's Approved section: each file with sheets approved, and those sheets with their rows moving
-// forward. A file opens Approved (its contract ID and sender email are there); a sheet opens at Review.
+// The rail's Export section, at its foot: the number of sheets in it, then each file with sheets in it,
+// and those sheets with their rows moving forward. A file opens Export (its contract ID is
+// there); a sheet opens at Review. Shown once a run has files, so there's always somewhere to add to.
 function renderApprovedRail() {
   const files = approvedFiles();
   const rows = (results) => counts(results.flatMap((r) => r.records)).movedForward;
-  $('rail-approved-files').hidden = !files.length;
-  $('approved-count').textContent = files.length ? `${rows(files.flatMap((x) => x.results))} rows` : '';
+  const sheets = files.reduce((n, x) => n + x.results.length, 0);
+  $('rail-approved-files').hidden = !state.files.length;
+  $('approved-count').textContent = sheets;
+  $('approved-count').title = sheets ? `${plural(sheets, 'sheet')} · ${plural(rows(files.flatMap((x) => x.results)), 'row')} moving forward` : 'Nothing added yet';
   $('approved-list').innerHTML = files.map(({ file, i, results }) =>
-    `<li><a href="#" data-approved-file title="${esc(`${file}\nOpen Approved`)}"${state.step === 'approved' ? ' class="open"' : ''}><span class="name">${esc(file)}</span><small>${plural(rows(results), 'row')}</small></a>` +
-    (state.files[i].results.length > 1 ? `<ul class="rail-sheets">${results.map((r) => `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}"${state.step === 'review' && i === state.current && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(`${r.sheet}: approved. Open it`)}"><span class="name">${esc(r.sheet)}</span><small>${rows([r])}</small></a></li>`).join('')}</ul>` : '') +
+    `<li><a href="#" data-approved-file title="${esc(`${file}\nOpen Export`)}"${state.step === 'approved' ? ' class="open"' : ''}><span class="name">${esc(file)}</span><small>${plural(rows(results), 'row')}</small></a>` +
+    (state.files[i].results.length > 1 ? `<ul class="rail-sheets">${results.map((r) => `<li><a href="#" data-file="${i}" data-sheet="${esc(r.sheet)}"${state.step === 'review' && i === state.current && r.sheet === state.sheet ? ' aria-current="true"' : ''} title="${esc(`${r.sheet}: in Export. Open it`)}"><span class="name">${esc(r.sheet)}</span><small>${rows([r])}</small></a></li>`).join('')}</ul>` : '') +
     '</li>').join('');
 }
 $('approved-list').onclick = (e) => {
@@ -147,7 +149,7 @@ function sheetsTable() {
         if (isIgnored(f.name, r.sheet)) return `<tr class="ignored"><td>${esc(f.name)}</td><td>${esc(r.sheet)}</td><td colspan="6" class="muted">ignored</td><td><button type="button" class="textlink" data-restore="${i}" data-sheet="${esc(r.sheet)}">restore</button></td></tr>`;
         const c = counts(r.records);
         return `<tr><td><a href="#" data-open="${i}" data-sheet="${esc(r.sheet)}" title="Open in the steps">${esc(f.name)}</a></td><td>${esc(r.sheet)}</td><td>${esc(r.action.action)}</td><td>${esc(r.category.category)}</td>` +
-          `${num(c.rows)}${num(c.movedForward)}${num(c.leftOut)}${num(c.withIssues)}<td class="muted small">${isApproved(f.name, r.sheet) ? 'approved' : ''}</td></tr>`;
+          `${num(c.rows)}${num(c.movedForward)}${num(c.leftOut)}${num(c.withIssues)}<td class="muted small">${isApproved(f.name, r.sheet) ? 'in Export' : ''}</td></tr>`;
       }).join('');
     }).join('');
 }

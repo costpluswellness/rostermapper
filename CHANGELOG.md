@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Map: database-extract abbreviations (`NM`, `MID`, `SVC`, `CD`, `RSN`, `DESC`) are read as name, middle, service, code, reason, description; a column of 9-digit ZIPs under a ZIP header maps (they look like TINs, and were penalized as one)
+- UI: Mapping warns about an address with a street but no city, state or ZIP (whatever the action), and lists columns with data that no field takes
+- UI: Export's button is Export to CSV (one CSV of every row moving forward); × drops a file from Export and the run, or leaves a tab out. Only the main pane scrolls; header, rail and status bar stay put (the whole page scrolls on narrow screens)
+- Sender email is gone: the `network.sender_email` field, the `--sender-email` flag, its box on Export and its line in the workbook's Summary. Contract ID stays, marked optional
+- UI: Approved is now Export, pinned to the foot of the rail with a count of its sheets; "Add to Export" sends a sheet there. Export shows one tree: file (contract ID), tab, provider, billing entity, practice location. TERM shows on provider cards only; a highlighted provider's primary location is tagged
 - CLI: one file in a terminal opens the UI with it loaded. `-o`, `--json`, `--steps`, `--why` or the new `--no-ui` keep it in the terminal, as do several files, a folder, and runs outside a terminal (piped, CI)
 - Demo site: the page is written in `demo/site/home.md` (it replaces the inlined docs); the app stays at `/app/`, with `/playground/` redirecting there
 - Schema: `billing.phone` is described as the billing phone number; contract ID and sender email say they're typed at Download (or set with `--contract-id` / `--sender-email`)

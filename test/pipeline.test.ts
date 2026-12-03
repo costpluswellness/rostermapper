@@ -197,3 +197,18 @@ test('action: a sheet name that lists several actions marks no row TERM; one tha
 	assert.deepEqual(automap(rows, { sheetName: 'LOC TERM' }).action.rows, ['TERM']);
 	assert.deepEqual(automap(rows, { fileName: 'Q3 Terminations.xlsx' }).action.rows, ['TERM']);
 });
+
+test('map: database-extract headers (NM, MID, SVC, CD, RSN, DESC) and 9-digit ZIPs map', () => {
+	const rows = [
+		['PROV_NPI', 'PROV_FIRST_NM', 'PROV_MID_NM', 'PROV_LAST_NM', 'GRP_TAX_ID', 'GRP_LEGAL_NM', 'SVC_ZIP_CD', 'TERM_RSN_DESC'],
+		['1999990009', 'JANE', 'A', 'DOE', '999900001', 'ACME CLINIC LLC', '606011234', 'RETIRED'],
+		['1999990017', 'JOHN', 'B', 'SMITH', '999900002', 'BETA HEALTH PC', '100015678', 'LEFT PRACTICE'],
+		['1999990025', 'ANA', 'C', 'LOPEZ', '999900001', 'ACME CLINIC LLC', '432150001', 'RETIRED'],
+	];
+	const r = automap(rows, { sheetName: 'Sheet1' });
+	assert.equal(r.mapping['provider.middle_name']?.column, 2);
+	assert.equal(r.mapping['billing.legal_name']?.column, 5);
+	assert.equal(r.mapping['practice.zip']?.column, 6);
+	assert.equal(r.mapping['network.note']?.column, 7);
+	assert.equal(r.mapping['billing.tax_id']?.column, 4);
+});

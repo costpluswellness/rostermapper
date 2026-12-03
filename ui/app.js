@@ -113,7 +113,7 @@ async function boot() {
   state.category = session.category ?? ''; // from --category; not shown, written into the export
   state.effectiveDate = session.effectiveDate ?? '';
   $('action').value = state.action;
-  state.inputs = { ...session.inputs }; // each file's contract ID and sender email until one is typed on Approved
+  state.inputs = { ...session.inputs }; // each file's contract ID until one is typed on Export
   // --allow: added to the values allowed in this browser, for this session.
   for (const [f, list] of Object.entries(session.allowed ?? {})) for (const v of list) (state.allowed.get(f) ?? state.allowed.set(f, new Set()).get(f)).add(v);
   // --no-nppes / --no-census win for this session; the boxes still change them (and save).
@@ -362,6 +362,20 @@ $('clear-files').onclick = () => {
   closeFile();
   go('upload');
 };
+
+/** Drop one file from the run (× on Export): its sheets, choices and contract ID go; the file open moves along. */
+export function dropFile(name) {
+  const i = state.files.findIndex((f) => f.name === name);
+  if (i < 0) return;
+  state.files.splice(i, 1);
+  for (const set of [state.approved, state.ignored]) for (const key of [...set]) if (key.split('|')[0] === name) set.delete(key);
+  for (const key of [...sheetMemo.keys()]) if (key.split('|')[0] === name) sheetMemo.delete(key);
+  state.fileInputs.delete(name);
+  if (state.current === i) closeFile();
+  else if (state.current > i) state.current -= 1;
+  if (!state.files.length) return go('upload');
+  go(state.step === 'review' && state.current < 0 ? 'approved' : state.step);
+}
 
 // No file open (Results shows them all; New run starts another).
 function closeFile() {

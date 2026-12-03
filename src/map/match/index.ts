@@ -13,7 +13,7 @@
 //                   the header equals a `not` alias, word for word in order
 // Value rules (column type vs field values):
 //   match +0.1 · strong column type mismatch −0.4 · strong field type, weak column −0.3 · weak/weak −0.15
-//   Values never veto: degrees look like state codes, 9-digit ZIPs look like TINs.
+//   Values never veto: degrees look like state codes. 9-digit ZIPs look like TINs: no penalty under a ZIP header.
 // Columns with no header match but a distinctive value type get 0.3 "values only" candidates.
 
 import type { ValueType } from '../profile/value-type';
@@ -156,9 +156,15 @@ function valueOnly(column: ColumnProfile, fields: readonly CompiledField[]): Can
 		.map((f) => ({ field: f.id, score: 0.3, why: [`values only: ${column.type}`] }));
 }
 
+// Nine digits with no dash pass for a TIN, and are just as often ZIP+4 ("606011234"): under a header
+// that names a ZIP field they're its values, not a mismatch.
+const looksLike: Partial<Record<ValueType, ValueType>> = { tin: 'zip' };
+
 function typeAdjust(columnType: ValueType, fieldTypes: readonly ValueType[]): number {
 	if (columnType === 'empty' || !fieldTypes.length) return 0;
 	if (fieldTypes.includes(columnType)) return 0.1;
+	const alike = looksLike[columnType];
+	if (alike && fieldTypes.includes(alike)) return 0;
 	if (STRONG.has(columnType)) return -0.4;
 	return STRONG.has(fieldTypes[0]!) ? -0.3 : -0.15;
 }

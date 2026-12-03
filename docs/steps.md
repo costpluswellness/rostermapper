@@ -25,7 +25,7 @@ Options that apply to the whole run (UI: **New run**; CLI: flags):
 
 - **Action** (`ADD`, `UPDATE` or `TERM`). Otherwise detected, per row: an action column, then the sheet name, then the file name, else `ADD`.
 - **Default effective date**: for rows whose effective date is blank. Each filled row gets a note.
-- **Contract ID** and **sender email**: written into every record.
+- **Contract ID** (optional): written into every record.
 - **Mapping file**: a CSV of `column,field` lines that override matching for specific headers, so a sender's quirks are fixed once and reused. `ignore` skips a column. The UI's Mapping dialog can save one ("Download mapping file").
   ```
   column,field

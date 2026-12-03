@@ -238,7 +238,6 @@ const BY_FIELD: Record<string, Cleaner> = {
 	'provider.degree': degree,
 	'provider.suffix': suffix,
 	'provider.email': email,
-	'network.sender_email': email,
 	'practice.city': titleCase,
 	'billing.city': titleCase,
 	'provider.first_name': titleCase,

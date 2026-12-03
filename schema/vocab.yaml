@@ -24,6 +24,12 @@ abbreviations:
   st.: state
   term: termination
   grp: group
+  nm: name
+  mid: middle
+  svc: service
+  cd: code
+  rsn: reason
+  desc: description
   biling: billing
 stopwords: [ xxx, xxxx, a, an, the, of, and, or, if, any, to, for, as, in, with, by, is ]
 slots:

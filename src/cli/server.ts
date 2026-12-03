@@ -27,7 +27,7 @@ export interface Session {
 	census?: boolean | undefined;
 	/** --effective-date: YYYY-MM-DD for rows whose effective date is blank. */
 	effectiveDate?: string | undefined;
-	/** --contract-id, --sender-email: input field id → value for every record. */
+	/** --contract-id: input field id → value for every record. */
 	inputs?: Readonly<Record<string, string>> | undefined;
 	/** --allow: enum field id → values kept as written. */
 	allowed?: Readonly<Record<string, readonly string[]>> | undefined;
