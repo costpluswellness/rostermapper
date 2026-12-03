@@ -42,7 +42,6 @@ export type FieldId =
 	| 'billing.zip'
 	| 'billing.phone'
 	| 'network.contract_id'
-	| 'network.sender_email'
 	| 'network.action_type'
 	| 'network.effective_date'
 	| 'network.is_primary_location'
@@ -875,16 +874,6 @@ export const schema: Schema = {
 				"description": "The contract in your system this roster belongs to, typed at Download or set with `--contract-id`",
 				"aliases": []
 			},
-			"sender_email": {
-				"type": "string",
-				"hidden": true,
-				"input": true,
-				"description": "Email address of whoever sent the roster, typed at Download or set with `--sender-email`",
-				"values": [
-					"email"
-				],
-				"aliases": []
-			},
 			"action_type": {
 				"type": "enum",
 				"description": "Action the sender is requesting. Detected per row when the file has no action column: TERM if the sheet or file name mentions a termination, otherwise ADD.",
@@ -987,7 +976,7 @@ export const schema: Schema = {
 				"type": "enum",
 				"hidden": true,
 				"description": "Role of this location for the provider",
-				"format": "`Primary`, `Secondary`, `Alternate`",
+				"format": "`Primary` or `Alternate` (a sender's `Secondary` becomes `Alternate`)",
 				"values": [
 					"enum",
 					"text"
@@ -1124,6 +1113,12 @@ export const schema: Schema = {
 			"st.": "state",
 			"term": "termination",
 			"grp": "group",
+			"nm": "name",
+			"mid": "middle",
+			"svc": "service",
+			"cd": "code",
+			"rsn": "reason",
+			"desc": "description",
 			"biling": "billing"
 		},
 		"stopwords": [

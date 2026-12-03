@@ -11,7 +11,7 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 export const FIELD_IDS = Object.entries(schema.fields).flatMap(([group, fields]) => Object.keys(fields).map((name) => `${group}.${name}`));
 // Hover text for a field name: what it holds (first sentence) and how its values are standardized.
 export const specOf = (id) => { const [g, n] = id.split('.'); return schema.fields[g][n]; };
-// Fields typed on Upload (contract ID, sender email): one value for every row, never a column's, and
+// Fields typed on Export (contract ID): one value for every row, never a column's, and
 // left out of Map, Standardize and Validate. Hidden, so the export has them only when filled.
 export const MAPPABLE_IDS = FIELD_IDS.filter((f) => !specOf(f).input);
 export const fieldTip = (id) => { const f = specOf(id); return `${f.description.split('. ')[0].replace(/\.$/, '')}.\n${standardRule(id, f.type, f.values)}.`; };

@@ -57,7 +57,6 @@ Options
       --effective-date <YYYY-MM-DD>
                          for rows whose effective date is blank (each gets a note)
       --contract-id <id>        write this contract ID into every record
-      --sender-email <email>    write the sender's email into every record
       --allow <field=values>    keep these values as written instead of flagging
                          them, for a field with a fixed list (repeatable):
                          --allow provider_type=AHP,PHYS
@@ -135,7 +134,6 @@ const OPTIONS = {
 	'header-row': { type: 'string' },
 	'effective-date': { type: 'string' },
 	'contract-id': { type: 'string' },
-	'sender-email': { type: 'string' },
 	allow: { type: 'string', multiple: true },
 	'no-nppes': { type: 'boolean' },
 	'no-census': { type: 'boolean' },
@@ -210,9 +208,8 @@ function check(opts: Flags, err: Output): Settings | undefined {
 		settings.category = FILE_CATEGORIES.find((c) => c === opts.category!.toLowerCase());
 		if (!settings.category) return fail('--category must be individual or facility.');
 	}
-	// --contract-id and --sender-email: typed once, written into every record.
+	// --contract-id: typed once, written into every record.
 	if (opts['contract-id']?.trim()) settings.constants['network.contract_id'] = opts['contract-id'].trim();
-	if (opts['sender-email']?.trim()) settings.constants['network.sender_email'] = opts['sender-email'].trim();
 	// --allow provider_type=AHP,PHYS: the field by its id or its name, if it has a fixed list of values.
 	const enums = fieldList(schema).filter((f) => f.spec.type === 'enum');
 	for (const arg of opts.allow ?? []) {
@@ -461,5 +458,5 @@ const lookups = (opts: Flags): Pick<Session, 'nppes' | 'census'> => ({
 	...(opts['no-census'] && { census: false }),
 });
 
-// What the UI gets from the flags: --contract-id and --sender-email as inputs, --allow's values.
+// What the UI gets from the flags: --contract-id as an input, --allow's values.
 const withInputs = (s: Settings) => ({ ...(Object.keys(s.constants).length && { inputs: s.constants }), ...(s.allowed && { allowed: s.allowed }) });

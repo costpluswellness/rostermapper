@@ -116,11 +116,10 @@ RosterMapper adopts the following schema as its canonical schema. This schema wa
 | Field                         | Description                                                                                                                                                 | Type    | Format / values                     |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------- |
 | `network.contract_id`         | The contract in your system this roster belongs to, typed at Download or set with `--contract-id`                                                           | string  |                                     |
-| `network.sender_email`        | Email address of whoever sent the roster, typed at Download or set with `--sender-email`                                                                    | string  |                                     |
 | `network.action_type`         | Action the sender is requesting. Detected per row when the file has no action column: TERM if the sheet or file name mentions a termination, otherwise ADD. | enum    | `ADD`, `UPDATE`, `TERM`             |
 | `network.effective_date`      | Requested effective date of the add, update or termination                                                                                                  | date    | `YYYY-MM-DD`                        |
 | `network.is_primary_location` | Whether this is the provider's primary service location                                                                                                     | boolean | `0` or `1`                          |
-| `network.location_type`       | Role of this location for the provider                                                                                                                      | enum    | `Primary`, `Secondary`, `Alternate` |
+| `network.location_type`       | Role of this location for the provider                                                                                                                      | enum    | `Primary` or `Alternate` |
 | `network.show_in_dir`         | Whether to show this entry in member-facing provider search                                                                                                 | boolean | `0` or `1`                          |
 | `network.provider_type`       | Clinical role; can determine the pay rate                                                                                                                   | enum    | `PCP`, `SPEC`, `APP`, `HOSP`, `BH`  |
 | `network.is_pcp`              | Whether the provider is a primary care provider (some files use this instead of `provider_type`)                                                            | boolean | `0` or `1`                          |
@@ -254,7 +253,7 @@ Values are grouped by entity and each value is cleaned into its standard format.
 - States become two-letter codes
 - Yes/No becomes `1`/`0`
 - Provider types become `SPEC`, `PCP`, `BH`, `APP` or `HOSP`
-- location types `Primary`, `Secondary` or `Alternate`
+- location types `Primary` or `Alternate` (`Secondary` becomes `Alternate`)
 - actions `ADD`, `UPDATE` or `TERM`
 - Names and cities in ALL CAPS or lowercase become Title Case;
 - degrees lose their dots (`M.D.` → `MD`);

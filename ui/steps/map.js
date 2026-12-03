@@ -12,8 +12,8 @@ const colBadge = (c) => `<span class="col">${c.letter}</span>` +
 // From the matcher's candidates before any change made here (state.baseline), so the order holds
 // still while picking: a header match scoring at least PILL_MIN, or a values-only guess on
 // distinctive values. The column mapped now is always included.
-const PILL_MIN = 0.35; // shown as pills in a field's row
-const LIKELY_MIN = 0.2; // listed under "Likely" in the "any column" dropdown
+const PILL_MIN = 0.35; // a field's likely columns (the Review's fields to map)
+const LIKELY_MIN = 0.2; // listed under "Likely" in a field's dropdown
 const DISTINCT = new Set(['npi', 'tin', 'taxonomy', 'dea', 'email', 'url', 'action']);
 const valuesOnly = (k) => k.why[0]?.startsWith('values only');
 
@@ -32,28 +32,6 @@ export function columnsFor(field, min = PILL_MIN) {
   return list;
 }
 
-// Keep each collapsed row on one line: hide the lowest candidates that don't fit (never the
-// selected one) and count them in "+N", which opens the row in place. Runs after each Map render
-// and on resize.
-function fitPills() {
-  document.querySelectorAll('#mapped .pills').forEach((box) => {
-    const more = box.querySelector('.pill.more');
-    const cands = [...box.querySelectorAll('.pill.cand')];
-    cands.forEach((p) => (p.hidden = false));
-    if (box.classList.contains('open')) { more.hidden = false; more.textContent = 'less'; return; }
-    let hidden = 0;
-    const update = () => { more.hidden = !hidden; more.textContent = `+${hidden}`; };
-    update();
-    for (let i = cands.length - 1; i >= 0 && box.scrollWidth > box.clientWidth; i--) {
-      if (cands[i].classList.contains('on')) continue;
-      cands[i].hidden = true;
-      hidden++;
-      update();
-    }
-  });
-}
-let fitTimer;
-window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => $('map-dialog').open && fitPills(), 100); });
 
 // The action set on step 0 ('' = detect), kept in step with its select there.
 function setAction(v) {
@@ -94,75 +72,41 @@ export function renderMap() {
   const suggestedColumns = new Map(state.result.suggestions.map((s) => [s.column, s]));
   const sugTip = (s) => `Suggested: column ${columns[s.column].letter} "${oneLine(columns[s.column].header)}" (${s.score.toFixed(2)}): ${s.why.join('; ')}. Click to use it.`;
 
-  // One compact table per entity, one row per field in schema order. Each row is a line of grey
-  // pills, one per column that could fill the field (column title, its letter, its score), in a
-  // fixed order. The mapped one is highlighted; click another to map it instead, in place. On hover,
-  // the mapped pill shows × (leave the field empty) and "…" opens a dropdown of every column.
-  // "+N" opens the row to show every candidate. A few values of the mapped column sit underneath.
-  // Fields marked hidden in the schema get a row only when mapped or suggested.
+  // One compact table per entity, one row per field in schema order. Each row has one dropdown: the
+  // column that fills the field (likely ones first, with their scores), "no column", or a value typed
+  // for every row. Only columns no other field holds are offered: to move one, set that field to
+  // "no column" first. A few values
+  // of the mapped column sit underneath. Fields marked hidden in the schema get a row only when mapped
+  // or suggested.
   const actions = new Set(action.rows);
-  const PILL_CHARS = 22;
-  const pillName = (c) => { const t = oneLine(c.header); return t.length > PILL_CHARS ? `${t.slice(0, PILL_CHARS - 1).trimEnd()}…` : t; };
-  const candTip = (field, a, on) => {
-    const c = columns[a.column];
-    return `${c.letter} · ${oneLine(c.header)}` + (a.score == null ? '' : `\nScore ${a.score.toFixed(2)} for ${field}: ${a.why.join('; ')}`) +
-      (on && field === 'network.action_type' ? `\nRows: ${state.result.action.why}` : '') +
-      (on ? '\nMapped. × leaves the field empty.' : (a.now ? `\nMapped to ${a.now} now; picking it here moves it and leaves ${a.now} empty.` : '') + '\nClick to map it.');
-  };
-  // Values instead of columns. "…" opens an editor in place: a date box with the calendar open
-  // (dates), a text box, or ADD/UPDATE/TERM (the action), plus "column ▾" to pick any column. A set
-  // value shows as the highlighted pill, marked "=": click to change, × to remove. The action
-  // shows that way too when no column holds it or it was set on step 0.
+  // Values instead of columns: "Type a value…" opens an editor in place: a date box (dates), a text
+  // box, or ADD/UPDATE/TERM (the action). The action shows as a value when no column holds it.
   const actionValue = (id) => id === 'network.action_type' && (!mapping[id] || action.source === 'option');
   const constant = (id) => !mapping[id] && state.constants[id];
-  const columnOptions = (id) => {
-    const cur = mapping[id]?.column;
-    const label = (c) => `${c.letter} · ${shortHeader(c.header)}`;
-    const likely = columnsFor(id, LIKELY_MIN).filter((a) => a.column !== cur);
-    const opt = (c, extra = '') => `<option value="${c.index}" title="${esc(oneLine(c.header))}">${esc(label(c) + extra)}</option>`;
-    return '<option value="">column ▾</option>' +
-      (likely.length ? `<optgroup label="Likely">${likely.map((a) => opt(columns[a.column], ` · ${a.score.toFixed(2)}`)).join('')}</optgroup>` : '') +
-      `<optgroup label="All columns">${columns.filter((c) => oneLine(c.header) && c.index !== cur && !likely.some((a) => a.column === c.index)).map((c) => opt(c)).join('')}</optgroup>`;
-  };
+  const holder = new Map(Object.entries(mapping).map(([f, a]) => [a.column, f]));
   const editor = (id) => {
     const date = specOf(id).type === 'date';
     const entry = id === 'network.action_type'
       ? `<select class="const" data-const="${id}">${['', 'ADD', 'UPDATE', 'TERM'].map((v) => `<option value="${v}"${v === state.action ? ' selected' : ''}>${v || 'detect'}</option>`).join('')}</select>`
-      : `<input class="const${date ? ' date' : ''}" data-const="${id}" type="${date ? 'date' : 'text'}" value="${esc(state.constants[id] ?? '')}"${date ? '' : ' placeholder="value for all rows"'}>`;
-    return `<span class="editor" data-editor="${id}">${entry}<select class="colpick" data-colpick="${id}">${columnOptions(id)}</select></span>`;
+      : `<input class="const${date ? ' date' : ''}" data-const="${id}" type="${date ? 'date' : 'text'}" value="${esc(state.constants[id] ?? '')}"${date ? '' : ' placeholder="value for every row"'}>`;
+    return `<span class="editor" data-editor="${id}">${entry}<button type="button" class="textlink small" data-cancel-const="${id}">cancel</button></span>`;
   };
-  const valuePill = (id) => {
+  const picker = (id) => {
     if (state.editingConst === id) return editor(id);
-    const text = actionValue(id) ? action.action : constant(id);
-    if (!text) return '';
-    const removable = actionValue(id) ? !!state.action : true;
-    const tip = actionValue(id) ? `${action.why}.` : 'Same value for every row.';
-    return `<button class="pill on value" data-edit-const="${id}" title="${esc(`${tip} Click to change.`)}"><span class="lt">=</span>${esc(text)}` +
-      `${removable ? `<span class="x" data-clear-const="${id}" title="Remove">×</span>` : ''}</button>`;
-  };
-  // The row's last control: "…" to enter a value or pick any column, on hover (always shown on a
-  // field with nothing in it); on a required field with no column, value or candidate, a ✎ instead.
-  const control = (id, required, list) => {
-    if (state.editingConst === id) return '';
-    const empty = !mapping[id] && !list.length && !constant(id) && !actionValue(id);
-    if (empty && required) return `<button class="pill pen" data-edit="${id}" title="Enter a value, or pick any column">✎</button>`;
-    return `<button class="pill any" data-edit="${id}" title="Enter a value, or pick any column">…</button>`;
-  };
-  const pills = (id, required = false) => {
     const cur = actionValue(id) ? undefined : mapping[id]?.column;
-    const list = columnsFor(id);
-    const open = state.expandedRows.has(id);
-    const cands = list.map((a) => {
-      const c = columns[a.column];
-      const on = a.column === cur;
-      // A column with no values in any row: italic and amber, so a mapping that brings nothing shows.
-      const empty = !c.filled;
-      return `<button class="pill cand${on ? ' on' : ''}${empty ? ' nodata' : ''}" data-pick="${id}" data-col="${a.column}" title="${esc(candTip(id, a, on) + (empty ? '\nThis column is empty: no row has a value.' : ''))}">` +
-        `<span class="lt">${c.letter}</span>${esc(pillName(c))}${a.score == null ? '' : `<span class="sc">${a.score.toFixed(2)}</span>`}` +
-        `${on ? `<span class="x" data-clear="${id}" title="Leave ${id} empty">×</span>` : ''}</button>`;
-    }).join('');
-    return `<div class="pills${open ? ' open' : ''}">${valuePill(id)}${cands}<button class="pill more" data-expand="${id}" hidden></button>` +
-      control(id, required, list) + '</div>';
+    // Only free columns (and this field's own): a column another field holds is freed there first.
+    const free = (c) => !holder.has(c) || holder.get(c) === id;
+    const likely = columnsFor(id, LIKELY_MIN).filter((a) => free(a.column));
+    const label = (c, a) => `${c.letter} · ${shortHeader(c.header)}${a?.score != null ? ` · ${a.score.toFixed(2)}` : ''}${!c.filled ? ' · empty' : ''}`;
+    const opt = (c, a) => `<option value="${c.index}"${c.index === cur ? ' selected' : ''} title="${esc(oneLine(c.header) + (a ? `\n${a.why.join('; ')}` : ''))}">${esc(label(c, a))}</option>`;
+    const value = actionValue(id) ? `${action.action} (${state.action ? 'set' : 'detected'})` : constant(id);
+    const others = columns.filter((c) => oneLine(c.header) && free(c.index) && !likely.some((a) => a.column === c.index));
+    return `<select class="field-col${cur === undefined && !value ? ' none' : ''}" data-field-col="${id}" aria-label="Column for ${esc(id)}">` +
+      (value ? `<option value="=" selected>= ${esc(value)}</option>` : '') +
+      `<option value=""${cur === undefined && !value ? ' selected' : ''}>— no column —</option>` +
+      (likely.length ? `<optgroup label="Likely">${likely.map((a) => opt(columns[a.column], a)).join('')}</optgroup>` : '') +
+      (others.length ? `<optgroup label="${likely.length ? 'Other columns' : 'Columns'}">${others.map((c) => opt(c)).join('')}</optgroup>` : '') +
+      `<option value="value">Type a value for every row…</option></select>`;
   };
   const fieldName = (entity, name) => `<span class="tip" title="${esc(`${entity}.${name}\n${fieldTip(`${entity}.${name}`)}`)}"><b>${name.replace(/expiration/g, 'exp')}</b></span>`;
   $('mapped').innerHTML = Object.entries(schema.fields).map(([entity, fields]) => {
@@ -177,7 +121,7 @@ export function renderMap() {
       const id = `${entity}.${name}`;
       const a = mapping[id];
       // The action comes from its column when mapped; otherwise from the sheet or file name.
-      // Under the pills: the mapped column's values, the value typed for every row, or why the
+      // Under the dropdown: the mapped column's values, the value typed for every row, or why the
       // field is empty. A required field with no column gets a faint input to type that value.
       const note = (text, cls = '') => `<div class="values ${cls}">${text}</div>`;
       let under;
@@ -192,7 +136,7 @@ export function renderMap() {
       else if (level(name) === 'required') under = note(`missing: required for ${required(name).join(', ')}`, 'bad');
       else under = state.cleared.has(id) ? note('left empty here') : '';
       const cls = a || constant(id) || actionValue(id) ? '' : level(name) === 'required' && id !== 'network.action_type' ? 'missing-required' : 'empty';
-      return `<tr class="${cls}" data-field="${id}"><td>${fieldName(entity, name)}</td><td class="cands">${pills(id, level(name) === 'required')}${under}</td></tr>`;
+      return `<tr class="${cls}" data-field="${id}"><td>${fieldName(entity, name)}</td><td class="cands">${picker(id)}${under}</td></tr>`;
     });
     const n = names.filter((name) => mapping[`${entity}.${name}`]).length;
     return `<section class="fieldset ${entity}"><h3>${ENTITY_TITLES[entity] ?? entity} <span class="muted">${n} of ${names.length} mapped</span></h3>` +
@@ -272,28 +216,25 @@ export function renderMap() {
     '<p class="muted">Every column is mapped.</p>';
 
   document.querySelectorAll('#map-dialog [data-column]').forEach((b) => (b.onclick = () => pickField(b, columns[+b.dataset.column])));
-  document.querySelectorAll('#map-dialog [data-pick]').forEach((b) => (b.onclick = (e) => {
-    if (e.target.closest('[data-clear]')) return clearField(b.dataset.pick);
-    if (!b.classList.contains('on')) assign(b.dataset.pick, +b.dataset.col);
-  }));
-  document.querySelectorAll('#map-dialog [data-edit]').forEach((b) => (b.onclick = () => { state.editingConst = b.dataset.edit; renderMap(); }));
-  document.querySelectorAll('#map-dialog [data-edit-const]').forEach((b) => (b.onclick = (e) => {
-    const id = b.dataset.editConst;
-    if (e.target.closest('[data-clear-const]')) {
-      if (id === 'network.action_type') setAction('');
-      else { delete state.constants[id]; state.cleared.delete(id); }
-      return run();
+  // A field's dropdown: a column maps it, "no column" leaves it
+  // empty (and drops a typed value), "Type a value…" opens the editor.
+  document.querySelectorAll('#map-dialog [data-field-col]').forEach((sel) => (sel.onchange = () => {
+    const id = sel.dataset.fieldCol;
+    const v = sel.value;
+    if (v === 'value') { state.editingConst = id; return renderMap(); }
+    if (v === '=') return;
+    if (v === '') {
+      if (id === 'network.action_type') { setAction(''); if (!mapping[id]) return run(); }
+      delete state.constants[id];
+      return clearField(id);
     }
-    state.editingConst = id;
-    renderMap();
+    assign(id, +v);
   }));
   document.querySelectorAll('#map-dialog [data-editor]').forEach((box) => {
     const id = box.dataset.editor;
     const entry = box.querySelector('[data-const]');
-    const colpick = box.querySelector('[data-colpick]');
     const cancel = () => { if (state.editingConst === id) { state.editingConst = null; renderMap(); } };
-    // Leaving the editor (not just moving between its two controls) cancels it.
-    box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement)) cancel(); }, 0));
+    box.querySelector('[data-cancel-const]').onclick = cancel;
     box.onkeydown = (e) => {
       if (e.key === 'Escape') cancel();
       if (e.key === 'Enter' && e.target === entry) entry.dispatchEvent(new Event('change'));
@@ -308,17 +249,10 @@ export function renderMap() {
       state.constants[id] = v;
       run();
     };
-    colpick.onchange = () => { state.editingConst = null; if (colpick.value) assign(id, +colpick.value); else renderMap(); };
     entry.focus();
     try { entry.showPicker(); } catch {} // the calendar (or the action list) opens right away when the browser allows it
   });
-  document.querySelectorAll('#map-dialog [data-expand]').forEach((b) => (b.onclick = () => {
-    const id = b.dataset.expand;
-    if (!state.expandedRows.delete(id)) state.expandedRows.add(id);
-    renderMap();
-  }));
   document.querySelectorAll('#map-dialog [data-assign]').forEach((b) => (b.onclick = () => assign(b.dataset.assign, +b.dataset.col)));
-  fitPills();
   document.querySelectorAll('#map-dialog [data-hidden]').forEach((b) => (b.onclick = () => {
     const entity = b.dataset.hidden;
     if (!state.showHidden.delete(entity)) state.showHidden.add(entity);

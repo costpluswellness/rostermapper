@@ -318,11 +318,12 @@ export function entityCard(kind, entity) {
   }).filter(Boolean).join('');
   const fixes = items.filter((i) => !i.acc && i.check.status === 'fail' && i.check.suggestion !== undefined).map((i) => `<li class="fail">${esc(i.check.detail)}</li>`).join('') +
     (editing ? addressFix(kind, entity, values, marks, blanks) : '');
-  const net = kind === 'billing' ? null : networkOf(entity.rows);
+  // Only the provider says what the network is asked (TERM, UPDATE, dates): a location's rows are its providers'.
+  const net = kind === 'provider' ? networkOf(entity.rows) : null;
   const title = kind === 'provider' ? nameHtml(card.title, ctx) : Array.isArray(card.title) ? lineHtml(kind, card.title, ctx) : esc(card.title(values));
   const head = title || (kind === 'practice' ? '<span class="na" title="No location name in the roster">N/A</span>' : `<span class="none">${kind === 'provider' ? 'No name' : 'No legal name'}</span>`);
-  // Top right: the provider's whole network line; a location only says when it's terminated.
-  const meta = net ? networkMeta(net, { details: kind === 'provider' }) : '';
+  // Top right: the provider's whole network line.
+  const meta = net ? networkMeta(net) : '';
   return { head, meta, rows, fixes, status };
 }
 

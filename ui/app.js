@@ -113,7 +113,7 @@ async function boot() {
   state.category = session.category ?? ''; // from --category; not shown, written into the export
   state.effectiveDate = session.effectiveDate ?? '';
   $('action').value = state.action;
-  state.inputs = { ...session.inputs }; // each file's contract ID and sender email until one is typed on Approved
+  state.inputs = { ...session.inputs }; // each file's contract ID until one is typed on Export
   // --allow: added to the values allowed in this browser, for this session.
   for (const [f, list] of Object.entries(session.allowed ?? {})) for (const v of list) (state.allowed.get(f) ?? state.allowed.set(f, new Set()).get(f)).add(v);
   // --no-nppes / --no-census win for this session; the boxes still change them (and save).
@@ -252,7 +252,7 @@ export function run() {
     overrides: overrides(), unmapped: [...state.cleared], constants: { ...state.constants }, allowed: allowedOption(), ...(state.effectiveDate && { effectiveDate: state.effectiveDate }), ...(state.action && { action: state.action }), ...(state.category && { category: state.category }),
   };
   state.result = automap(state.rows, options); // always cleaned: these values move forward
-  // The mapping before any change made on the Map step: its scores order each row's pills, so
+  // The mapping before any change made on the Map step: its scores order each field's likely columns, so
   // picking one doesn't reshuffle them. Recomputed only when the sheet or the file's mapping changes.
   const baseKey = JSON.stringify([state.name, state.sheet, state.headerRow, state.action, state.category, state.mapping?.name ?? '']);
   if (state.baseKey !== baseKey) {
@@ -363,6 +363,30 @@ $('clear-files').onclick = () => {
   go('upload');
 };
 
+/** × on a file (sidebar or Export): asks, then drops it. */
+export function confirmDrop(name) {
+  if (confirm(`Remove ${name}? Its sheets and anything in Export from it go; drop the file again to bring it back.`)) dropFile(name);
+}
+
+/** Drop one file from the run: its sheets, choices and contract ID go; the file open moves along. */
+export function dropFile(name) {
+  const i = state.files.findIndex((f) => f.name === name);
+  if (i < 0) return;
+  state.files.splice(i, 1);
+  for (const set of [state.approved, state.ignored]) for (const key of [...set]) if (key.split('|')[0] === name) set.delete(key);
+  for (const key of [...sheetMemo.keys()]) if (key.split('|')[0] === name) sheetMemo.delete(key);
+  state.fileInputs.delete(name);
+  if (state.current === i) closeFile();
+  else if (state.current > i) state.current -= 1;
+  if (!state.files.length) return go('upload');
+  if (state.step !== 'review' || state.current >= 0) return go(state.step);
+  // The open file went: open the next with a sheet to review, else Export.
+  const pending = (f) => f.status === 'done' && f.results.some((r) => !state.approved.has(`${f.name}|${r.sheet}`) && !state.ignored.has(`${f.name}|${r.sheet}`));
+  const k = state.files.findIndex(pending);
+  if (k >= 0) return openFile(k);
+  go(state.approved.size ? 'approved' : 'upload');
+}
+
 // No file open (Results shows them all; New run starts another).
 function closeFile() {
   Object.assign(state, { result: null, rows: [], name: '', sheet: '', current: -1 });
@@ -421,7 +445,8 @@ async function runAll(token, sheet, headerRow) {
   const todo = state.files.filter((f) => f.status === 'waiting');
   for (const [k, f] of todo.entries()) {
     const i = state.files.indexOf(f);
-    if (state.runToken !== token || i < 0) return;
+    if (state.runToken !== token) return;
+    if (i < 0) continue; // removed from the sidebar while waiting
     f.status = 'running';
     if (waiting(token)) {
       const left = todo.length - k - 1;

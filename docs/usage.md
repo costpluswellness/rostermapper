@@ -29,7 +29,7 @@ rostermapper --help                      # every option
 
 What the terminal shows: each sheet's action, category and columns mapped, and how many rows moved forward, were left out and have issues. The details are in the workbook (see [Export](steps.md#6-export)). `--why` prints the mapping and the reasons behind it; `--json` prints the whole result.
 
-Options: `-s` sheet, `-a` action (`add`, `update`, `term`), `-c` category (`individual`, `facility`), `--header-row`, `--effective-date`, `--contract-id`, `--sender-email`, `--allow` (keep a sender's own codes as written, like `--allow provider_type=AHP,PHYS`), `-m` mapping file, `-o` output, `--no-nppes`, `--no-census`, `--no-cache`, `--keep-dropped`, `--steps`, `--why`, `--json`, `--ui`, `--no-ui`. `rostermapper --help` explains each.
+Options: `-s` sheet, `-a` action (`add`, `update`, `term`), `-c` category (`individual`, `facility`), `--header-row`, `--effective-date`, `--contract-id`, `--allow` (keep a sender's own codes as written, like `--allow provider_type=AHP,PHYS`), `-m` mapping file, `-o` output, `--no-nppes`, `--no-census`, `--no-cache`, `--keep-dropped`, `--steps`, `--why`, `--json`, `--ui`, `--no-ui`. `rostermapper --help` explains each.
 
 The exit code is 1 when the arguments are wrong, a file can't be read, or (in a batch) any file failed.
 
@@ -50,7 +50,7 @@ In a terminal it waits for Enter before the next step; `q` stops. Piped, it prin
 
 `rostermapper roster.xlsx` or `rostermapper` with no file, in a terminal, serves the UI (`--ui` does it anywhere) on `127.0.0.1` and opens it. Only this machine can connect; files are read in the browser, and only NPIs and addresses go out, through the local server, to NPPES and the Census geocoder. Set `PORT` to choose the port and `BROWSER=none` to not open a browser.
 
-- **New run**: drop files or a folder. Under the drop: the action (to override detection), a mapping file, and which lookups may run (NPPES, Census). A default effective date is set on a file's Mapping ("…" on the field); a contract ID and sender email are asked for at Download. Dark by default; ☀︎/☾ in the header switches.
+- **New run**: drop files or a folder. Under the drop: the action (to override detection), a mapping file, and which lookups may run (NPPES, Census). A default effective date is set on a file's View mapping ("Type a value for every row…" in the field's dropdown); a contract ID (optional) is typed per file on Export. Dark by default; ☀︎/☾ in the header switches.
 - Every file runs through every step, as the command line does, then **Results** shows the workbook's tables (Sheets, Mapping, Issues, Left out) across every file, with a filter, and the workbooks to download ("Download all": a zip with `summary.xlsx`).
 - Click a file to open its **Review**, the file's one page:
   - its name and totals, then its sheets as tabs: click one to open it, × to ignore it (left out of Results and the download), ↺ to bring it back;
@@ -127,7 +127,7 @@ A host can also open a roster in the page and take the result back. The page fet
 | `GET mapping` | A mapping file's bytes, when `session.mappingName` is set | Applies the overrides |
 | `POST send` | JSON: `{ message?, open? }`, or an error status with `{ error }` | Shown when `session.send` is `{ label }`: a button with that label next to Download |
 
-`send` gets the open file's sheets that aren't ignored, with Contract ID and sender email written in:
+`send` gets the open file's sheets that aren't ignored, with the Contract ID written in:
 
 ```json
 { "name": "roster.xlsx", "checked": "NPPES, Census",

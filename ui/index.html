@@ -38,13 +38,14 @@
 <nav class="rm-rail" aria-label="Files">
   <a href="#" id="rail-new" class="rail-new" title="Files and options for a new run">+ New run</a>
   <a href="#" id="rail-results" title="What the run did to every file: sheets, mapping, issues and rows left out">All results</a>
-  <div id="rail-files" hidden>
-    <h4>To review <span id="file-count"></span> <button type="button" id="clear-files" class="textlink small" title="Remove every file from this list">clear all</button></h4>
+  <!-- The files still to review, unnamed. -->
+  <div id="rail-files" class="rail-files" hidden>
+    <p class="rail-clear"><button type="button" id="clear-files" class="textlink small" title="Remove every file from this list">clear all</button></p>
     <ul id="file-list"></ul>
   </div>
-  <!-- Approved: the files and sheets ready to download, apart from those still to review. -->
-  <div id="rail-approved-files" hidden>
-    <h4>Approved <span id="approved-count"></span> <a href="#" id="rail-approved" class="textlink small" title="Each file's contract ID and sender email, the rows, and one download for all of it">download</a></h4>
+  <!-- Export, pinned to the rail's foot: the sheets added so far, like a cart; opening it gives the download. -->
+  <div id="rail-approved-files" class="rail-export" hidden>
+    <h4><a href="#" id="rail-approved" title="Each file's contract ID, the rows, and one download for all of it">Export <span id="approved-count" class="count"></span></a></h4>
     <ul id="approved-list"></ul>
   </div>
 </nav>
@@ -53,8 +54,8 @@
 <p id="transform-banner" class="rm-note" hidden></p>
 
 <section class="step" id="step-upload">
-  <!-- A new run: drop files. Everything else happens on each file's Review; contract ID and sender
-       email are asked for at Download. Action and a mapping file apply to the run, so they're here. -->
+  <!-- A new run: drop files. Everything else happens on each file's Review; the contract ID is
+       asked for at Export. Action and a mapping file apply to the run, so they're here. -->
   <div class="landing">
     <label id="drop">
       <input type="file" id="file" accept=".xlsx,.xls,.csv" multiple hidden>
@@ -82,14 +83,14 @@
 <section class="step" id="step-results" hidden>
   <p class="results-bar"><span id="results-summary"></span>
     <span class="nav-right"><button type="button" id="rerun" class="textlink" title="Run every file again with the options under New run">Run again</button>
-    <button type="button" id="approve-all" class="primary" title="Approve every sheet still to review (ignored ones stay out)">Approve all</button></span></p>
+    <button type="button" id="approve-all" class="primary" title="Add every sheet still to review to Export (ignored ones stay out)">Add all to Export</button></span></p>
   <p class="results-bar"><span class="view-switch" id="results-tabs"></span>
     <input type="search" id="results-filter" placeholder="Filter" aria-label="Filter rows" spellcheck="false"></p>
   <div class="scroll tall"><table id="results" class="results"></table></div>
 </section>
 
 <section class="step" id="step-review" hidden>
-  <!-- The file: its name and totals (sheets not ignored), its actions, Approve (this sheet). -->
+  <!-- The file: its name and totals (sheets not ignored), its actions, Add to Export (this sheet). -->
   <header class="file-head">
     <div><h2 id="file-title"></h2><p id="file-totals" class="muted small"></p></div>
     <span class="file-actions">
@@ -107,7 +108,7 @@
     </section>
     <section class="block" id="map-block">
       <h3><button type="button" id="open-map-head" class="head-link" title="See and change every field's column">Mapping</button> <span id="map-caption" class="muted normal small"></span>
-        <button type="button" id="open-map" class="textlink small" title="Every field and the column that fills it">All fields</button></h3>
+        <button type="button" id="open-map" class="textlink small" title="Every field and the column that fills it; change any of them">View mapping</button></h3>
       <div class="scroll to-map"><table id="to-map"></table></div>
     </section>
   </div>
@@ -131,18 +132,16 @@
 </section>
 
 <section class="step" id="step-approved" hidden>
-  <!-- Every sheet approved, by file: contract ID and sender email per file, the first rows, one download. -->
+  <!-- Export: one tree of every sheet added: file (contract ID), tab, provider, billing, location. One download. -->
   <header class="file-head">
-    <div><h2>Approved</h2><p id="approved-totals" class="muted small"></p></div>
+    <div><h2>Export</h2><p id="approved-sub" class="muted small"><span id="approved-totals"></span> · <span id="download-name"></span></p></div>
     <span class="file-actions"><span id="send-note" class="small" hidden></span>
       <button type="button" id="send-approved" hidden></button>
-      <button type="button" id="download-approved" class="primary" title="One workbook for every sheet here: Summary, Mapping, Data, Issues and Left out. Each row carries its file, sheet and line.">Download</button></span>
+      <button type="button" id="download-approved" class="primary" title="One CSV of every row moving forward from every file here. Each row carries its file, sheet and line.">Export to CSV</button></span>
   </header>
-  <p id="approved-empty" class="muted" title="On a file's Review, Approve moves the sheet open here">Nothing approved yet.</p>
+  <p id="approved-empty" class="muted" title="On a file's Review, Add to Export moves the sheet open here">Nothing in Export yet.</p>
   <div id="approved-body" hidden>
-    <div class="scroll"><table id="approved-sheets" class="approved-sheets"></table></div>
-    <h3>Data <span id="approved-rows" class="muted normal small"></span> <span id="download-name" class="muted normal small"></span></h3>
-    <div class="scroll"><table id="approved-preview" class="approved-preview"></table></div>
+    <ul id="approved-tree" class="export-tree"></ul>
   </div>
 </section>
 
@@ -160,7 +159,7 @@
     <span id="edits-note" class="muted small"></span>
     <button type="button" id="clear-edits" class="textlink" hidden>Undo changes</button>
     <button type="button" id="download-mapping" class="textlink">Download mapping file</button>
-    <form method="dialog" class="nav-right"><button>Done</button></form></header>
+    <form method="dialog" class="nav-right"><button class="primary">Done</button></form></header>
   <div id="mapped" class="fieldsets"></div>
   <details class="unmapped">
     <summary id="unmapped-title">Columns not mapped</summary>
@@ -184,6 +183,17 @@
   <div id="raw-wrap" class="scroll"><table id="raw"></table></div>
 </dialog>
 
+<!-- Export to CSV, confirmed: what goes in it and its name; Export saves it. -->
+<dialog id="export-dialog" class="rm-dialog export-dialog" aria-labelledby="export-title">
+  <form method="dialog">
+    <header class="dialog-bar"><b id="export-title">Export to CSV</b></header>
+    <p id="export-summary"></p>
+    <p id="export-note" class="warn small" hidden></p>
+    <p class="muted small">Saved as <span id="export-name"></span>. Each row starts with its source (Rostermapper.com), when it was exported, its file and sheet.</p>
+    <footer class="dialog-foot"><button value="cancel">Cancel</button><button value="export" class="primary" autofocus>Export</button></footer>
+  </form>
+</dialog>
+
 <!-- How it works: one dialog for every step; the current step's section is marked. -->
 <dialog id="how-dialog">
   <h2>How Roster Mapper works</h2>
@@ -193,14 +203,15 @@
     <li>The header row is found automatically. To change it, open <b>Raw data</b> on a file and click another row.</li>
     <li>The action (ADD, UPDATE or TERM) comes from an action column, then the sheet name, then the file name. Set it under the drop to override that.</li>
     <li><b>Look up</b>: what leaves this browser. NPPES gets each NPI, the Census geocoder each practice and billing address.</li>
-    <li>A default effective date (or any value for every row) is set on a file's <b>Mapping</b>: "…" on the field. A contract ID and the sender's email are typed per file on <b>Approved</b>.</li></ul></section>
+    <li>A default effective date (or any value for every row) is set on a file's <b>View mapping</b>: "Type a value for every row…" in the field's dropdown. A contract ID (optional) is typed per file on <b>Export</b>.</li></ul></section>
   <section data-how="results"><h3>Results</h3><ul>
     <li>The same tables as the workbook the command line writes: each sheet's counts, the mapping (each column, its field and why), every issue, and every row left out and why.</li>
-    <li><b>Approve all</b> moves every sheet still to review to Approved at once.</li></ul></section>
-  <section data-how="approved"><h3>Approved</h3><ul>
-    <li>On a file's Review, <b>Approve</b> moves the sheet open here and opens the next one to review. <b>send back</b> returns it.</li>
-    <li>Type each file's contract ID and sender email; they're written into its rows.</li>
-    <li><b>Download</b>: one workbook for everything approved (Summary, Mapping, Data, Issues and Left out tabs). Every row carries its file, sheet, action, category and line in the roster.</li></ul></section>
+    <li><b>Add all to Export</b> moves every sheet still to review to Export at once.</li></ul></section>
+  <section data-how="approved"><h3>Export</h3><ul>
+    <li>On a file's Review, <b>Add to Export</b> moves the sheet open here and opens the next one to review. × on a file drops it from Export and the run; × on a tab leaves that tab out. Export sits at the foot of the sidebar, with the number of sheets in it.</li>
+    <li>The rows show as a tree: each provider, and under it each billing entity and practice location it's sent with, with the action and date.</li>
+    <li>Type each file's contract ID (optional); it's written into its rows.</li>
+    <li><b>Export to CSV</b> shows what the CSV will hold (rows, files, sheets, any file without a contract ID) and its name; <b>Export</b> saves it. One CSV of every row moving forward from everything in Export: each row starts with its source (Rostermapper.com) and when it was exported, then its file, sheet, action and category.</li></ul></section>
   <section data-how="transform"><h3>AI transform <span class="rm-soon">soon</span></h3><ul>
     <li>Some rosters don't fit one row per provider and location. AI can detect and make these transformations. Example transformations:
       <ul>
@@ -213,7 +224,7 @@
     <li><b>Normalize headers:</b> lowercase them and remove underscores, so <code>PROV_FIRST_NM</code> → <code>prov first nm</code>, then apply any vocabulary transformations.</li>
     <li><b>Detect value types:</b> profile each column's values (digit checks and patterns) as NPI, TIN, date, phone, ZIP, state and so on.</li>
     <li><b>Match to fields:</b> compare each column's name with every field's aliases in <code>schema/fields.yaml</code> and give each field its best-scoring column. See the <a href="https://github.com/costpluswellness/rostermapper/blob/main/docs/canonical_fields.md" target="_blank" rel="noopener">data dictionary</a>.</li>
-    <li>Open <b>Mapping</b> on a file to click another column for a field, or set one value for every row. Save your choices as a mapping file for the next roster from this sender.</li></ul></section>
+    <li>Open <b>View mapping</b> on a file to pick a field's column from its dropdown (only columns no other field holds; set that field to "no column" first to move one), or type one value for every row. Save your choices as a mapping file for the next roster from this sender.</li></ul></section>
   <section data-how="standardize"><h3>Standardizing</h3><ul>
     <li>Transform column values to standard formats:
       <ul>
@@ -237,12 +248,12 @@
     <li>Other NPPES results are suggestions: accept one with "Use"; "undo" puts yours back.</li>
     <li>A provider NPI that NPPES lists under someone else drops the row. When NPPES has the provider under another NPI, "Use" puts it in and keeps the row.</li></ul></section>
   <section data-how="review"><h3>Review</h3><ul>
-    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Approve (moves the sheet open to Approved, then opens the next to review), then the sheet's data, the fields still to map, and its network. Its sheets are listed under it in the sidebar: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and Approved; ↺ brings it back.</li>
+    <li>A file opens here, and everything about it happens here. At the top: its totals (sheets not ignored), View fields (every row as it will be exported), Re-run checks and Add to Export (moves the sheet open to Export, then opens the next to review), then the sheet's data, the fields still to map, and its network. Its sheets are listed under it in the sidebar: click one to open it; × ignores one (a data dictionary, a notes tab), leaving it out of Results and Approved; ↺ brings it back.</li>
     <li>The graph shows which providers work at which locations and bill through which entities; the table lists each combination with its rows.</li>
     <li>Each card carries the checks: values are taken as confirmed unless marked: ⚠ a suggestion ("Use" accepts it), ✕ a failure, green a value filled in or changed on its own from NPPES or Census (hover to see the old value). Click an NPI to open it in the NPPES NPI Registry.</li>
     <li>Click a card to pin it and see its problems: "add" types a missing value, "edit address" opens every part of a practice or billing address to fix together (the new address is looked up again).</li>
     <li>Issues show once per provider, location or billing entity (click its name to see its card), each with its fix: "mapping" opens the field in Mapping, "edit" types the right value, "Use" applies a source's value to every row of the entity, "Allow" keeps a sender's own code (such as AHP) as written, in this file and the next, until you remove it under Issues.</li>
-    <li><b>Download</b> shows what the workbook will hold first: each sheet with its counts (untick one to leave it out) and the first rows. Confirm to save one workbook with every sheet kept: Summary, Mapping, Data, Issues and Left out.</li></ul></section>
+    <li><b>Export to CSV</b>, on Export, saves one CSV of every row moving forward from every sheet added there.</li></ul></section>
   <form method="dialog"><button>Close</button></form>
 </dialog>
 

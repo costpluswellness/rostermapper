@@ -13,7 +13,6 @@ export const state = {
   cleared: new Set(), // Map: fields set to "no column" here; matching leaves them empty
   constants: {}, // Map: field → one value for every row, set from the "…" dropdown instead of a column
   editingConst: null, // Map: the field whose value pill is an input right now
-  expandedRows: new Set(), // Map: fields whose row shows every candidate pill, wrapped
   result: null, raw: null, entities: null, selected: null, hovered: null,
   openFamilies: new Set(), // Map: folded groups of numbered columns the user opened
   showHidden: new Set(), // Map: entities whose hidden fields are shown
@@ -28,7 +27,7 @@ export const state = {
   checked: false, // lookups have run for this sheet
   sources: loadSources(), // New run's external sources: { nppes, census }, true when that lookup may run
   effectiveDate: '', // Upload: YYYY-MM-DD for rows whose effective date is blank
-  inputs: {}, // the host's or CLI's contract ID and sender email (input field id → value): each file's to start with
+  inputs: {}, // the host's or CLI's contract ID (input field id → value): each file's to start with
   fileInputs: new Map(), // Approved: file → { input field id → value } typed for that file, written into its rows
   approved: new Set(), // "file|sheet" of sheets approved: out of the files to review, into Approved and its download
   files: [], // the files dropped together: { name, read() → sheets, status: waiting|running|done|error, results?, error? }
@@ -41,8 +40,8 @@ export const state = {
 };
 
 /** The fields typed per file on Approved: [id, label, input type]. */
-export const INPUTS = [['network.contract_id', 'Contract ID', 'text'], ['network.sender_email', 'Sender email', 'email']];
-/** A file's contract ID and sender email: as typed for it, else the host's. */
+export const INPUTS = [['network.contract_id', 'Contract ID (Optional)', 'text']];
+/** A file's contract ID: as typed for it, else the host's. */
 export const inputsFor = (file) => state.fileInputs.get(file) ?? state.inputs;
 
 export const sheetKey = (file, sheet) => `${file}|${sheet}`;

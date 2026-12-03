@@ -6,7 +6,7 @@
  *   --rm-accent  current step, header row, highlights (default: the browser's link colour)
  *   --rm-bg      its background, behind sticky table headers and the status bar (default: Canvas)
  *   --rm-max-width  the bench's width (default: none, the full width of its container)
- *   --rm-min-height its height, so the status bar sits at the bottom (default: 100vh)
+ *   --rm-height  its height (default: 100vh): header, rail and status bar stay put; only the main pane scrolls
  * Entity and result colours (provider, practice, billing; verified, warning, failed) carry meaning,
  * so they're fixed mid-tones, mixed with the background. */
 
@@ -23,9 +23,9 @@
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
   --provider-ink: #3171b2; --practice-ink: #768d21; --billing-ink: #735eb5; --network-ink: #cb6120;
   --link: var(--rule); --link-lit: var(--muted);
-  display: flex; flex-direction: column; min-height: var(--rm-min-height, 100vh); max-width: var(--rm-max-width, none); margin: 0 auto; padding: 0 16px;
+  display: flex; flex-direction: column; height: var(--rm-height, var(--rm-min-height, 100vh)); max-width: var(--rm-max-width, none); margin: 0 auto; padding: 0 16px;
 }
-.rm-bench { flex: 1; }
+.rm-bench { flex: 1; min-height: 0; }
 .rm, .rm * { box-sizing: border-box; }
 .rm [hidden] { display: none !important; }
 .rm :is(button, input, select, table) { font: inherit; }
@@ -46,7 +46,7 @@
 .rm .tip { cursor: help; text-decoration: underline dotted var(--rule); text-underline-offset: 3px; }
 
 /* Header */
-.rm-top { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.rm-top { flex: none; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .rm-title { font-size: 1.1em; }
 .rm-title a { color: inherit; text-decoration: none; }
 .rm-title a:hover { color: var(--accent); }
@@ -54,14 +54,29 @@
 .rm-top .view-switch { margin: 0; }
 
 /* The bench: rail and main pane side by side; one column on narrow screens */
-.rm-bench { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 0; align-items: stretch; }
-@media (max-width: 760px) { .rm-bench { grid-template-columns: minmax(0, 1fr); } }
-.rm-main { padding: 1rem 0 1.5rem 1.5rem; min-width: 0; border-left: 1px solid var(--rule); }
+.rm-bench { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; align-items: stretch; }
+/* The app shell: header, rail and status bar fixed; the main pane is the one thing that scrolls. */
+.rm-main { padding: 1rem 0 1.5rem 1.5rem; min-width: 0; min-height: 0; overflow: auto; border-left: 1px solid var(--rule); }
+/* Narrow screens: one column, and the page scrolls as a whole. */
+@media (max-width: 760px) {
+  .rm { height: auto; min-height: 100vh; }
+  .rm-bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .rm-main { overflow: visible; }
+  .rm-status { position: sticky; bottom: 0; background: var(--bg); }
+}
 
 /* Rail: new run, results, files, the open file's steps */
-.rm-rail { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 1rem .75rem 1rem 0; font-size: 13px; }
+.rm-rail { min-height: 0; display: flex; flex-direction: column; padding: 1rem .75rem 1rem 0; font-size: 13px; }
+/* The files to review scroll; Export stays at the rail's foot, like a cart. */
+.rm-rail .rail-files { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.rm-rail .rail-clear { margin: .75rem 0 .25rem; text-align: right; }
+.rm-rail .rail-clear .textlink { font-size: 11px; }
+.rm-rail .rail-export { margin-top: auto; flex: 0 1 auto; max-height: 45vh; overflow: auto; padding-top: .5rem; border-top: 1px solid var(--rule); }
+.rm-rail .rail-export h4 { margin-top: .25rem; }
+.rm-rail .rail-export h4 a { flex-direction: row; align-items: baseline; gap: 6px; padding: 5px 8px; color: inherit; font-size: 12px; }
+.rm-rail .rail-export .count { min-width: 1.5em; padding: 0 .45em; border-radius: 999px; background: var(--accent); color: var(--bg); font-size: 11px; font-weight: 600; text-align: center; }
 @media (max-width: 760px) {
-  .rm-rail { position: static; max-height: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .25rem; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
+  .rm-rail { position: static; height: auto; max-height: none; display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 .25rem; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
   .rm-rail > div { flex-basis: 100%; }
   .rm-rail :is(ul, ol) { display: flex; flex-wrap: wrap; }
   .rm-rail h4 { margin: .5rem 0 .2rem; }
@@ -72,6 +87,12 @@
 .rm-rail ul, .rm-rail ol { list-style: none; margin: 0; padding: 0; }
 .rm-rail a { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-left: 2px solid transparent; border-radius: 0 4px 4px 0; color: inherit; text-decoration: none; cursor: pointer; }
 .rm-rail a .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* × on a file in the rail, on hover: removes it from the run. */
+.rm-rail li > a { position: relative; }
+.rm-rail a > .file-x { position: absolute; top: 3px; right: 4px; padding: 0 4px; color: var(--muted); visibility: hidden; font-size: 14px; line-height: 1.2; }
+.rm-rail a:hover > .file-x { visibility: visible; }
+.rm-rail a > .file-x:hover { color: var(--bad); }
+.rm-rail li > a:hover .name { padding-right: 16px; }
 .rm-rail .rail-new { margin-bottom: 2px; color: var(--accent); font-weight: 600; }
 .rm-rail h4 span { font-weight: 400; letter-spacing: 0; }
 .rm-rail a:hover { background: var(--panel); }
@@ -82,7 +103,7 @@
 .rm-rail li small .warn { color: var(--weak); }
 .rm-rail li + li { margin-top: 2px; }
 /* Status bar: progress and counts on the left, the step buttons on the right */
-.rm-status { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; min-height: 2.75rem; padding: 6px 0; border-top: 1px solid var(--rule); background: var(--bg); font-size: 13px; }
+.rm-status { flex: none; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; min-height: 2.75rem; padding: 6px 0; border-top: 1px solid var(--rule); background: var(--bg); font-size: 13px; }
 .nav-right { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 .rm-note { margin: 0 0 1rem; padding: .5rem .75rem; border-left: 3px solid var(--weak); background: var(--weak-soft); font-size: .9em; }
 .rm-note[title] { cursor: help; }
@@ -186,28 +207,21 @@ td.nowrap { white-space: nowrap; }
 .fieldset tr > td.cands { width: 100%; max-width: 0; text-align: left; } /* beats td:last-child above */
 .fieldset td.cands .values { max-width: 100%; }
 .fieldset td.cands .values.bad { color: var(--bad); }
+/* A field's column: one dropdown; a field with nothing in it is muted, a required one red. */
+.rm .fieldset select.field-col { font-size: 12.5px; padding: 2px 6px; max-width: 24rem; width: 100%; }
+.rm .fieldset select.field-col.none { color: var(--muted); }
+.rm .fieldset tr.missing-required select.field-col { border-color: var(--bad); }
+.rm .fieldset .editor { display: inline-flex; align-items: center; gap: 8px; }
 .fieldset .ent { color: var(--ink-kind); opacity: .75; }
 .fieldset b { font-weight: 600; }
 .fieldset .values { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .fieldset tr.missing-required td, .fieldset tr.missing-required td b { color: var(--bad); }
 .fieldset tr.empty td b { color: var(--muted); font-weight: 500; }
-.fieldset tr:hover .pill.any, .fieldset tr.missing-required .pill.any, .fieldset tr.empty .pill.any { visibility: visible; }
-.pills { display: flex; flex-wrap: nowrap; overflow: hidden; align-items: center; gap: 4px; }
-.pills.open { flex-wrap: wrap; }
-.pills .pill { flex-shrink: 0; }
 .rm :is(.pill, .chip) { font-size: 12px; line-height: 18px; border: 1px solid var(--rule); background: var(--bg); color: var(--muted); border-radius: 999px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
 .rm :is(.pill, .chip):hover { color: inherit; border-color: var(--muted); }
 .pill .lt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; opacity: .6; margin-right: 5px; }
 .pill .sc { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .55; margin-left: 6px; }
-.rm .pill.on { background: var(--bg-kind); border-color: var(--ink-kind); color: inherit; cursor: default; }
-.pill .x { display: none; margin-left: 6px; color: var(--muted); cursor: pointer; }
-.pill.on:hover .x { display: inline; }
-.pill .x:hover { color: var(--bad); }
-.rm .pill:is(.more, .any, .pen) { padding: 0 7px; }
-.pill.any { visibility: hidden; }
 .pill.hint { margin-left: -2px; }
-.pill.value { cursor: pointer; }
-.rm .pill.nodata, .rm .pill.nodata:hover, .rm .pill.on.nodata { font-style: italic; color: var(--weak); }
 /* Map: the input for one value for every row, in place of the value pill while editing */
 .rm .const { font-size: 12px; line-height: 18px; color: inherit; background: transparent; border: 0; border-bottom: 1px dashed var(--ink-kind); border-radius: 0; padding: 0 2px; width: 12em; flex-shrink: 0; }
 .const::placeholder { color: var(--muted); }
@@ -298,8 +312,13 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 /* Mapping and Raw data: dialogs over the file's page */
 .rm dialog.rm-dialog { width: min(1180px, 94vw); max-height: 90vh; padding: 0 1.25rem 1.25rem; border: 1px solid var(--rule); border-radius: .75rem; background: var(--bg); color: inherit; box-shadow: 0 10px 40px rgb(0 0 0 / .15); }
 .rm dialog.rm-dialog::backdrop { background: rgb(0 0 0 / .3); }
+.rm dialog.export-dialog { width: min(30rem, 94vw); }
+.export-dialog p { margin: .5rem 0; }
+.export-dialog .bad { color: var(--bad); }
+.export-dialog .dialog-foot { position: static; padding-bottom: 0; }
 .dialog-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 0; margin-bottom: 8px; background: var(--bg); border-bottom: 1px solid var(--rule); }
 .dialog-bar form { margin: 0; }
+.dialog-bar form.nav-right { margin-left: auto; } /* Done or Close sits in the top-right corner */
 #raw-dialog .scroll { max-height: 70vh; }
 
 /* Review: table of provider × location × billing, and the same links as a graph */
@@ -384,6 +403,8 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm .meta .tag, .rm .badge { font-size: 9.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; line-height: 15px; border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; color: var(--muted); white-space: nowrap; }
 .rm .meta .tag.dir { color: var(--mapped); border-color: color-mix(in srgb, var(--mapped) 45%, transparent); }
 .rm .meta .tag.dir.off { color: var(--muted); text-decoration: line-through; }
+.rm .meta .tag.primary { color: var(--provider-ink); border-color: color-mix(in srgb, var(--provider-ink) 45%, transparent); }
+.rm .meta .tag.primary.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .rm .badge.term { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .rm .badge.update { color: var(--weak); border-color: var(--weak); }
 .rm .card-body { font-size: 12.5px; line-height: 1.45; }
@@ -433,6 +454,8 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm #to-map td:last-child { width: 1%; text-align: right; }
 .rm #to-map td.done { width: auto; color: var(--mapped); text-align: left; }
 .rm #to-map .req { font-size: 11px; color: var(--bad); margin-left: 4px; }
+.rm #to-map tr.lost td { color: var(--weak); }
+.rm #to-map tr.lost .textlink { color: var(--weak); margin-right: 8px; }
 .rm #to-map .colpick { width: auto; max-width: 14rem; font-size: 12px; }
 .rm #to-map .values { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
@@ -447,7 +470,6 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm-rail .rail-sheets a[aria-current] { color: inherit; }
 .rm-rail .rail-sheets a.ignored .name { text-decoration: line-through; opacity: .6; }
 .rm-rail a.open { font-weight: 600; }
-.rm-rail h4 #clear-files { float: right; font-size: 11px; letter-spacing: 0; text-transform: none; }
 .rm .chains td.network > .badge { display: inline-block; }
 .rm .chains td.network > .meta { display: flex; }
 .rm .all-ok .v.ok::after { content: none; }
@@ -486,15 +508,61 @@ details.unmapped summary { cursor: pointer; color: var(--muted); margin-bottom: 
 .rm #fields td.ok { color: var(--mapped); }
 .rm #fields tr.dropped td:not(.rn) { text-decoration: line-through; opacity: .55; }
 
-/* Approved: a line per sheet, each file's contract ID and sender email beside its sheets; the first rows of the download. */
-.rm-rail h4 #rail-approved { float: right; display: inline; padding: 0; border: 0; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--accent); }
-.rm-rail h4 #rail-approved[aria-current] { background: none; text-decoration: underline; }
-#step-approved h3 { margin: 18px 0 6px; font-size: 13px; }
-.approved-sheets td, .approved-preview td { white-space: nowrap; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-.approved-sheets td.file { font-weight: 600; vertical-align: top; }
-.approved-sheets :is(td, th).num, .approved-preview :is(td, th).num { text-align: right; font-variant-numeric: tabular-nums; }
-.rm .approved-sheets input { font-size: 13px; padding: 3px 7px; width: 13rem; }
-#step-approved .scroll { max-height: 40vh; }
+/* Export: a line per sheet, each file's contract ID beside its sheets; the rows as a tree:
+ * provider, then each billing entity and location it's sent with. */
+.export-tree, .export-tree ul { list-style: none; margin: 0; padding: 0; }
+.export-tree { font-size: 13px; line-height: 1.5; }
+/* File and tab lines: fold, action, name, counts; a file's contract ID; send back. */
+.export-tree .node-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 4px; }
+.export-tree > li.file-node + li.file-node { margin-top: 10px; }
+.export-tree .file-line { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; }
+.export-tree .file-line { flex-wrap: nowrap; }
+.export-tree .file-line .file { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.export-tree .node-line > :not(.file) { flex: none; }
+.export-tree .sheet-line { padding: 4px 4px 2px 18px; }
+.export-tree .sheet-line .sheet { font-weight: 600; font-size: 12.5px; }
+.export-tree .sheet-line .label { font-weight: 400; color: var(--muted); }
+.export-tree .tally { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.export-tree .tally .bad { color: var(--bad); }
+.export-tree .inputs { display: inline-flex; gap: 6px; margin-left: auto; }
+.rm .export-tree .inputs input { font-size: 12.5px; padding: 2px 7px; width: 10rem; }
+.export-tree .fold { border: 0; background: none; padding: 0; width: 1em; color: var(--muted); cursor: pointer; font-size: 13px; }
+.export-tree .fold:hover { color: inherit; }
+.export-tree .drop-x { border: 0; background: none; padding: 0 4px; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; }
+.export-tree .drop-x:hover { color: var(--bad); }
+.export-tree .sheet-line .drop-x { visibility: hidden; }
+.export-tree .sheet-line:hover .drop-x { visibility: visible; }
+.export-tree ul.sheets { margin-left: 4px; }
+.export-tree ul.providers { margin-left: 30px; }
+/* Providers: one line each, then their billing entities and practice locations, nested. */
+.export-tree li.prov { padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+.export-tree li.prov:last-child { border-bottom: 0; }
+.export-tree .who { display: flex; align-items: baseline; gap: 8px; }
+.export-tree .who .name { font-weight: 600; }
+.export-tree .npi { color: var(--provider-ink); font-variant-numeric: tabular-nums; }
+.export-tree .who .date { margin-left: auto; }
+.export-tree li.prov ul { margin-left: 7px; }
+.export-tree li.prov li { position: relative; padding-left: 16px; }
+.export-tree li.prov li::before { content: ""; position: absolute; left: 0; top: 0; height: .8em; width: 10px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.export-tree li.prov li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--rule); }
+.export-tree li.bill { display: flex; flex-wrap: wrap; align-items: baseline; }
+.export-tree li.bill > ul { flex-basis: 100%; }
+.export-tree li.bill > .name { color: var(--billing-ink); }
+.export-tree .ids { margin-left: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.export-tree .baddr { color: var(--muted); font-size: 12px; }
+.export-tree li.bill > .sep { margin: 0 6px; color: var(--muted); font-size: 12px; }
+.export-tree li.loc { display: flex; align-items: baseline; gap: 6px; }
+.export-tree .kind { width: 4.5em; flex: none; color: var(--muted); font-size: 11px; }
+.export-tree li.loc .addr { color: var(--practice-ink); }
+.export-tree .date { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.export-tree .tags { display: inline-flex; gap: 3px; }
+.export-tree .tag { font-size: 9.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; line-height: 15px; border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; color: var(--muted); }
+.export-tree .tag.off { text-decoration: line-through; }
+.export-tree .tag.dir { color: var(--mapped); border-color: color-mix(in srgb, var(--mapped) 45%, transparent); }
+.export-tree .tag.primary { color: var(--provider-ink); border-color: color-mix(in srgb, var(--provider-ink) 45%, transparent); }
+.export-tree .badge { flex: none; }
+.export-tree .badge.add { color: var(--mapped); border-color: color-mix(in srgb, var(--mapped) 45%, transparent); }
+
 
 /* A provider's name: each part typed over in place (click it). */
 .rm .name-part { all: unset; cursor: text; border-radius: 2px; }
